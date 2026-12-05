@@ -1,0 +1,187 @@
+import { NextResponse } from "next/server";
+import crypto from "crypto";
+import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { patientAttachments, patients } from "@/db/schema";
+import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
+import {
+  createPresignedDownloadUrl,
+  createUploadInstruction,
+  deleteStoredObject,
+} from "@/lib/storage";
+import { writeAuditLog } from "@/lib/audit";
+
+const createAttachmentSchema = z.object({
+  category: z.enum([
+    "LAB",
+    "PRE_XRAY",
+    "POST_XRAY",
+    "FOLLOWUP_XRAY",
+    "CT_VIDEO",
+    "ECG",
+    "ECHO",
+  ]),
+  fileName: z.string().trim().min(1).max(255),
+  mimeType: z.string().trim().min(1).max(120),
+  sizeBytes: z.number().int().min(1).max(250 * 1024 * 1024), // up to 250MB for CT videos
+});
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ hospitalId: string; patientId: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { hospitalId, patientId } = await context.params;
+  const access = await verifyHospitalAccess(user, hospitalId);
+  if (!access.allowed) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const db = getDb();
+  const [patient] = await db
+    .select({ id: patients.id })
+    .from(patients)
+    .where(
+      and(
+        eq(patients.id, patientId),
+        eq(patients.hospitalId, hospitalId),
+        isNull(patients.deletedAt)
+      )
+    )
+    .limit(1);
+
+  if (!patient) {
+    return NextResponse.json({ error: "Patient not found" }, { status: 404 });
+  }
+
+  const body = await request.json();
+  const parsed = createAttachmentSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid file metadata" },
+      { status: 400 }
+    );
+  }
+
+  const safeName = parsed.data.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const fileKey = `hospitals/${hospitalId}/patients/${patientId}/${parsed.data.category}/${crypto.randomUUID()}-${safeName}`;
+
+  const uploadInstruction = await createUploadInstruction({
+    key: fileKey,
+    contentType: parsed.data.mimeType,
+    sizeBytes: parsed.data.sizeBytes,
+  });
+
+  const [attachment] = await db
+    .insert(patientAttachments)
+    .values({
+      patientId,
+      hospitalId,
+      category: parsed.data.category,
+      storageProvider: uploadInstruction.provider,
+      fileKey,
+      fileName: parsed.data.fileName,
+      mimeType: parsed.data.mimeType,
+      sizeBytes: parsed.data.sizeBytes,
+      uploadedBy: user.id,
+    })
+    .returning();
+
+  const viewUrl = await createPresignedDownloadUrl(
+    fileKey,
+    uploadInstruction.provider,
+    parsed.data.mimeType
+  );
+
+  await writeAuditLog({
+    actorUserId: user.id,
+    hospitalId,
+    entityType: "ATTACHMENT",
+    entityId: attachment.id,
+    action: "UPLOAD_ATTACHMENT",
+    details: {
+      patientId,
+      category: attachment.category,
+      storageProvider: attachment.storageProvider,
+      fileName: attachment.fileName,
+    },
+  });
+
+  return NextResponse.json(
+    {
+      attachment: { ...attachment, url: viewUrl },
+      uploadUrl: uploadInstruction.uploadUrl,
+      uploadType: uploadInstruction.uploadType,
+      formFields:
+        uploadInstruction.uploadType === "cloudinary_form"
+          ? uploadInstruction.formFields
+          : undefined,
+      provider: uploadInstruction.provider,
+    },
+    { status: 201 }
+  );
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ hospitalId: string; patientId: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { hospitalId, patientId } = await context.params;
+  const access = await verifyHospitalAccess(user, hospitalId);
+  if (!access.allowed) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const url = new URL(request.url);
+  const attachmentId = url.searchParams.get("attachmentId");
+  if (!attachmentId) {
+    return NextResponse.json({ error: "attachmentId is required" }, { status: 400 });
+  }
+
+  const db = getDb();
+  const [deleted] = await db
+    .delete(patientAttachments)
+    .where(
+      and(
+        eq(patientAttachments.id, attachmentId),
+        eq(patientAttachments.patientId, patientId),
+        eq(patientAttachments.hospitalId, hospitalId)
+      )
+    )
+    .returning();
+
+  if (!deleted) {
+    return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
+  }
+
+  try {
+    await deleteStoredObject(
+      deleted.fileKey,
+      deleted.storageProvider,
+      deleted.mimeType
+    );
+  } catch (err) {
+    console.error("Failed to delete object from storage:", err);
+  }
+
+  await writeAuditLog({
+    actorUserId: user.id,
+    hospitalId,
+    entityType: "ATTACHMENT",
+    entityId: deleted.id,
+    action: "DELETE_ATTACHMENT",
+    details: {
+      patientId,
+      category: deleted.category,
+      fileName: deleted.fileName,
+    },
+  });
+
+  return NextResponse.json({ ok: true });
+}

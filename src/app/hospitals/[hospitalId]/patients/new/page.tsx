@@ -1,0 +1,43 @@
+import { notFound, redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { hospitals } from "@/db/schema";
+import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
+import { AppHeader } from "@/components/AppHeader";
+import { PatientFormClient } from "@/components/PatientFormClient";
+
+export default async function NewPatientPage(props: {
+  params: Promise<{ hospitalId: string }>;
+}) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const { hospitalId } = await props.params;
+  const access = await verifyHospitalAccess(user, hospitalId);
+  if (!access.allowed) redirect("/hospitals");
+
+  const db = getDb();
+  const [hospital] = await db
+    .select()
+    .from(hospitals)
+    .where(eq(hospitals.id, hospitalId))
+    .limit(1);
+
+  if (!hospital) notFound();
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <AppHeader
+        user={user}
+        currentHospitalName={hospital.name}
+        currentRole={access.role ?? undefined}
+      />
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <PatientFormClient
+          hospitalId={hospital.id}
+          hospitalName={hospital.name}
+        />
+      </main>
+    </div>
+  );
+}

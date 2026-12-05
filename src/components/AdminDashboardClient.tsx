@@ -1,0 +1,893 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  Building2,
+  ExternalLink,
+  HardDrive,
+  KeyRound,
+  Plus,
+  Shield,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
+import type { HospitalRole } from "@/db/schema";
+import { toast } from "sonner";
+
+interface HospitalItem {
+  id: string;
+  name: string;
+  code: string | null;
+  location: string | null;
+  isActive: boolean;
+  memberCount: number;
+  patientCount: number;
+  createdAt: string;
+}
+
+interface MembershipItem {
+  id: string;
+  userId: string;
+  hospitalId: string;
+  hospitalName: string;
+  role: HospitalRole;
+}
+
+interface UserItem {
+  id: string;
+  username: string;
+  fullName: string;
+  isSuperAdmin: boolean;
+  isActive: boolean;
+  createdAt: string;
+  memberships: MembershipItem[];
+}
+
+interface StorageUsageResponse {
+  providers: {
+    provider: "b2" | "cloudinary" | "neon";
+    label: string;
+    configured: boolean;
+    usedBytes: number;
+    capBytes: number;
+    fileCount: number;
+    percentUsed: number;
+  }[];
+  totalUsedBytes: number;
+  totalCapBytes: number;
+  totalFiles: number;
+}
+
+function formatStorageSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024)
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+export function AdminDashboardClient() {
+  const [activeTab, setActiveTab] = useState<"hospitals" | "users">("hospitals");
+  const [hospitals, setHospitals] = useState<HospitalItem[]>([]);
+  const [users, setUsers] = useState<UserItem[]>([]);
+  const [storage, setStorage] = useState<StorageUsageResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Create hospital form
+  const [hName, setHName] = useState("");
+  const [hCode, setHCode] = useState("");
+  const [hLocation, setHLocation] = useState("");
+  const [creatingHospital, setCreatingHospital] = useState(false);
+
+  // Create user form
+  const [uFullName, setUFullName] = useState("");
+  const [uUsername, setUUsername] = useState("");
+  const [uPassword, setUPassword] = useState("");
+  const [uHospitalId, setUHospitalId] = useState("");
+  const [uRole, setURole] = useState<HospitalRole>("DOCTOR");
+  const [creatingUser, setCreatingUser] = useState(false);
+
+  // Assign membership inline modal/state
+  const [assignUserId, setAssignUserId] = useState<string | null>(null);
+  const [assignHospitalId, setAssignHospitalId] = useState("");
+  const [assignRole, setAssignRole] = useState<HospitalRole>("DOCTOR");
+
+  // Reset password state
+  const [resetUserId, setResetUserId] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [hRes, uRes, sRes] = await Promise.all([
+        fetch("/api/admin/hospitals"),
+        fetch("/api/admin/users"),
+        fetch("/api/admin/storage"),
+      ]);
+      if (!hRes.ok || !uRes.ok) {
+        throw new Error("Failed to load admin data");
+      }
+      const hData = await hRes.json();
+      const uData = await uRes.json();
+      setHospitals(hData.hospitals || []);
+      setUsers(uData.users || []);
+      if (sRes.ok) {
+        setStorage(await sRes.json());
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load data");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  function showNotice(msg: string) {
+    setNotice(msg);
+    toast.success(msg);
+    setTimeout(() => setNotice(null), 4000);
+  }
+
+  async function handleCreateHospital(e: React.FormEvent) {
+    e.preventDefault();
+    setCreatingHospital(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/hospitals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: hName,
+          code: hCode || null,
+          location: hLocation || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not create hospital");
+      setHName("");
+      setHCode("");
+      setHLocation("");
+      showNotice(`Hospital "${data.hospital.name}" created.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setCreatingHospital(false);
+    }
+  }
+
+  async function handleToggleHospital(h: HospitalItem) {
+    const res = await fetch(`/api/admin/hospitals/${h.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: !h.isActive }),
+    });
+    if (res.ok) {
+      showNotice(
+        `Hospital "${h.name}" ${h.isActive ? "deactivated" : "activated"}.`
+      );
+      await loadData();
+    }
+  }
+
+  async function handleDeleteHospital(h: HospitalItem) {
+    if (
+      !confirm(
+        `Delete "${h.name}"? This permanently removes the hospital and all its patient profiles.`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/admin/hospitals/${h.id}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      showNotice(`Hospital "${h.name}" deleted.`);
+      await loadData();
+    }
+  }
+
+  async function handleCreateUser(e: React.FormEvent) {
+    e.preventDefault();
+    setCreatingUser(true);
+    setError(null);
+    try {
+      const assignments = uHospitalId
+        ? [{ hospitalId: uHospitalId, role: uRole }]
+        : [];
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: uFullName,
+          username: uUsername,
+          password: uPassword,
+          assignments,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not create user");
+      setUFullName("");
+      setUUsername("");
+      setUPassword("");
+      setUHospitalId("");
+      setURole("DOCTOR");
+      showNotice(`User "${data.user.username}" created.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setCreatingUser(false);
+    }
+  }
+
+  async function handleAssignMembership(e: React.FormEvent) {
+    e.preventDefault();
+    if (!assignUserId || !assignHospitalId) return;
+    const res = await fetch("/api/admin/memberships", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: assignUserId,
+        hospitalId: assignHospitalId,
+        role: assignRole,
+      }),
+    });
+    if (res.ok) {
+      setAssignUserId(null);
+      setAssignHospitalId("");
+      showNotice("Hospital role assigned.");
+      await loadData();
+    }
+  }
+
+  async function handleRevokeMembership(userId: string, hospitalId: string) {
+    const res = await fetch(
+      `/api/admin/memberships?userId=${encodeURIComponent(userId)}&hospitalId=${encodeURIComponent(hospitalId)}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      showNotice("Hospital access revoked.");
+      await loadData();
+    }
+  }
+
+  async function handleToggleUser(u: UserItem) {
+    const res = await fetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: !u.isActive }),
+    });
+    if (res.ok) {
+      showNotice(
+        `Account "${u.username}" ${u.isActive ? "deactivated & signed out" : "reactivated"}.`
+      );
+      await loadData();
+    }
+  }
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!resetUserId || newPassword.length < 6) return;
+    const res = await fetch(`/api/admin/users/${resetUserId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: newPassword }),
+    });
+    if (res.ok) {
+      setResetUserId(null);
+      setNewPassword("");
+      showNotice("Password updated and previous sessions revoked.");
+    } else {
+      const data = await res.json();
+      setError(data.error || "Password update failed.");
+    }
+  }
+
+  async function handleDeleteUser(u: UserItem) {
+    if (!confirm(`Permanently delete user "${u.username}"?`)) return;
+    const res = await fetch(`/api/admin/users/${u.id}`, { method: "DELETE" });
+    if (res.ok) {
+      showNotice(`User "${u.username}" deleted.`);
+      await loadData();
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full mb-1.5">
+            <Shield className="w-3.5 h-3.5" /> Super Admin Control Center
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900">
+            Hospitals & Staff Access Management
+          </h1>
+          <p className="text-sm text-slate-600 mt-0.5">
+            Create hospitals, provision doctor/supervisor credentials, and
+            control hospital assignments.
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-xl bg-white p-1 border border-slate-200 shadow-xs self-start">
+          <button
+            onClick={() => setActiveTab("hospitals")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
+              activeTab === "hospitals"
+                ? "bg-[#16325c] text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <Building2 className="w-4 h-4" />
+            Hospitals ({hospitals.length})
+          </button>
+          <button
+            onClick={() => setActiveTab("users")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
+              activeTab === "users"
+                ? "bg-[#16325c] text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            Doctors & Supervisors ({users.length})
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
+          {notice}
+        </div>
+      )}
+
+      {/* Multi-Provider Storage Pool Overview */}
+      {storage && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <HardDrive className="w-4 h-4 text-[#16325c]" />
+              <h2 className="text-sm font-bold text-slate-900">
+                Free Multi-Provider Storage Pool
+              </h2>
+            </div>
+            <div className="text-xs text-slate-600">
+              <strong>{formatStorageSize(storage.totalUsedBytes)}</strong> used
+              of <strong>{formatStorageSize(storage.totalCapBytes)}</strong>{" "}
+              active capacity ({storage.totalFiles} files)
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {storage.providers.map((p) => (
+              <div
+                key={p.provider}
+                className={`rounded-xl border p-3 space-y-2 ${
+                  p.configured
+                    ? "border-slate-200 bg-slate-50/60"
+                    : "border-dashed border-slate-200 bg-slate-50/30 opacity-70"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    {p.label}
+                  </span>
+                  <span
+                    className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full ${
+                      p.configured
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {p.configured ? "Active" : "Not Connected"}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all ${
+                      p.percentUsed > 85 ? "bg-amber-500" : "bg-[#16325c]"
+                    }`}
+                    style={{ width: `${p.percentUsed}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-600">
+                  <span>
+                    {formatStorageSize(p.usedBytes)} /{" "}
+                    {formatStorageSize(p.capBytes)}
+                  </span>
+                  <span>{p.fileCount} files</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+          Loading dashboard...
+        </div>
+      ) : activeTab === "hospitals" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Add Hospital Form */}
+          <form
+            onSubmit={handleCreateHospital}
+            className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 h-fit"
+          >
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Plus className="w-4 h-4 text-[#16325c]" /> Add New Hospital
+            </h2>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Hospital Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={hName}
+                onChange={(e) => setHName(e.target.value)}
+                placeholder="e.g. Cairo University Orthopedics"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Short Code (optional)
+              </label>
+              <input
+                type="text"
+                value={hCode}
+                onChange={(e) => setHCode(e.target.value)}
+                placeholder="e.g. CUH-ORTHO"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Location / City (optional)
+              </label>
+              <input
+                type="text"
+                value={hLocation}
+                onChange={(e) => setHLocation(e.target.value)}
+                placeholder="e.g. Cairo, Egypt"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={creatingHospital}
+              className="w-full py-2.5 rounded-lg bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold transition disabled:opacity-60 cursor-pointer"
+            >
+              {creatingHospital ? "Creating..." : "Create Hospital"}
+            </button>
+          </form>
+
+          {/* Hospitals List */}
+          <div className="lg:col-span-2 space-y-3">
+            {hospitals.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
+                No hospitals created yet. Add your first hospital on the left.
+              </div>
+            ) : (
+              hospitals.map((h) => (
+                <div
+                  key={h.id}
+                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-base font-bold text-slate-900">
+                        {h.name}
+                      </h3>
+                      {h.code && (
+                        <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                          {h.code}
+                        </span>
+                      )}
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                          h.isActive
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-slate-100 text-slate-500"
+                        }`}
+                      >
+                        {h.isActive ? "Active" : "Inactive"}
+                      </span>
+                    </div>
+                    {h.location && (
+                      <p className="text-xs text-slate-500">{h.location}</p>
+                    )}
+                    <div className="flex items-center gap-4 text-xs text-slate-600 pt-1">
+                      <span>
+                        <strong>{h.memberCount}</strong> assigned staff
+                      </span>
+                      <span>
+                        <strong>{h.patientCount}</strong> patient profiles
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Link
+                      href={`/hospitals/${h.id}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#16325c] text-xs font-semibold transition"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Open Workspace
+                    </Link>
+                    <button
+                      onClick={() => handleToggleHospital(h)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                    >
+                      {h.isActive ? "Deactivate" : "Activate"}
+                    </button>
+                    <button
+                      onClick={() => handleDeleteHospital(h)}
+                      className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                      title="Delete hospital"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* Create Staff User Form */}
+          <form
+            onSubmit={handleCreateUser}
+            className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4"
+          >
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <UserPlus className="w-4 h-4 text-[#16325c]" /> Create Doctor /
+              Supervisor Account
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={uFullName}
+                  onChange={(e) => setUFullName(e.target.value)}
+                  placeholder="Dr. Ahmed Hassan"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Username / Email *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={uUsername}
+                  onChange={(e) => setUUsername(e.target.value)}
+                  placeholder="dr.ahmed"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Password *
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={6}
+                  value={uPassword}
+                  onChange={(e) => setUPassword(e.target.value)}
+                  placeholder="Min 6 chars"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Initial Hospital
+                </label>
+                <select
+                  value={uHospitalId}
+                  onChange={(e) => setUHospitalId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+                >
+                  <option value="">-- Assign later --</option>
+                  {hospitals.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Role in Hospital
+                </label>
+                <select
+                  value={uRole}
+                  onChange={(e) => setURole(e.target.value as HospitalRole)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+                >
+                  <option value="DOCTOR">Doctor</option>
+                  <option value="SUPERVISOR">Supervisor</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={creatingUser}
+                className="px-5 py-2 rounded-lg bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold transition disabled:opacity-60 cursor-pointer"
+              >
+                {creatingUser ? "Creating..." : "Create Account"}
+              </button>
+            </div>
+          </form>
+
+          {/* Users Table */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                    <th className="py-3 px-4">User</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Hospital Access & Roles</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 text-sm">
+                  {users.map((u) => (
+                    <tr key={u.id} className="hover:bg-slate-50/70">
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-slate-900">
+                          {u.fullName}
+                        </div>
+                        <div className="text-xs text-slate-500 font-mono">
+                          {u.username}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        {u.isSuperAdmin ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                            <Shield className="w-3 h-3" /> Super Admin
+                          </span>
+                        ) : u.isActive ? (
+                          <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                            Active
+                          </span>
+                        ) : (
+                          <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-red-50 text-red-700">
+                            Disabled
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        {u.isSuperAdmin ? (
+                          <span className="text-xs text-slate-500">
+                            Full access to all hospitals
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {u.memberships.length === 0 && (
+                              <span className="text-xs text-slate-400 italic">
+                                No hospitals assigned
+                              </span>
+                            )}
+                            {u.memberships.map((m) => (
+                              <span
+                                key={m.id}
+                                className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium ${
+                                  m.role === "SUPERVISOR"
+                                    ? "bg-indigo-50 text-indigo-800 border border-indigo-200"
+                                    : "bg-sky-50 text-sky-800 border border-sky-200"
+                                }`}
+                              >
+                                <span>{m.hospitalName}</span>
+                                <span className="text-[10px] uppercase font-bold opacity-80">
+                                  ({m.role})
+                                </span>
+                                <button
+                                  onClick={() =>
+                                    handleRevokeMembership(u.id, m.hospitalId)
+                                  }
+                                  className="hover:text-red-600 cursor-pointer"
+                                  title="Revoke access"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ))}
+                            <button
+                              onClick={() => {
+                                setAssignUserId(u.id);
+                                setAssignHospitalId(hospitals[0]?.id || "");
+                                setAssignRole("DOCTOR");
+                              }}
+                              className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border border-dashed border-slate-300 text-slate-600 hover:border-[#16325c] hover:text-[#16325c] cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" /> Assign
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => {
+                              setResetUserId(u.id);
+                              setNewPassword("");
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs text-slate-700 cursor-pointer"
+                            title="Reset password"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" /> Password
+                          </button>
+                          {!u.isSuperAdmin && (
+                            <>
+                              <button
+                                onClick={() => handleToggleUser(u)}
+                                className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs text-slate-700 cursor-pointer"
+                              >
+                                {u.isActive ? "Disable" : "Enable"}
+                              </button>
+                              <button
+                                onClick={() => handleDeleteUser(u)}
+                                className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                                title="Delete user"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assign Hospital Modal */}
+      {assignUserId && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleAssignMembership}
+            className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">
+                Assign User to Hospital
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAssignUserId(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Hospital
+              </label>
+              <select
+                required
+                value={assignHospitalId}
+                onChange={(e) => setAssignHospitalId(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="">Select hospital...</option>
+                {hospitals.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Role
+              </label>
+              <select
+                value={assignRole}
+                onChange={(e) => setAssignRole(e.target.value as HospitalRole)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="DOCTOR">Doctor</option>
+                <option value="SUPERVISOR">Supervisor</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setAssignUserId(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-[#16325c] text-white text-sm font-semibold cursor-pointer"
+              >
+                Save Assignment
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Reset Password Modal */}
+      {resetUserId && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleResetPassword}
+            className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">
+                Set New Password
+              </h3>
+              <button
+                type="button"
+                onClick={() => setResetUserId(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                New Password (min 6 characters)
+              </label>
+              <input
+                type="text"
+                required
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter new password"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setResetUserId(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-[#16325c] text-white text-sm font-semibold cursor-pointer"
+              >
+                Update Password
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

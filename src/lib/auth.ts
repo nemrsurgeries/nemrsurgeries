@@ -1,0 +1,166 @@
+import { cookies } from "next/headers";
+import { and, eq, gt } from "drizzle-orm";
+import { getDb } from "@/db";
+import {
+  hospitalMemberships,
+  hospitals,
+  sessions,
+  users,
+  type HospitalRole,
+} from "@/db/schema";
+import { generateSessionToken, hashSessionToken } from "./password";
+
+export const SESSION_COOKIE_NAME = "nemr_session";
+const SESSION_TTL_DAYS = 14;
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  fullName: string;
+  isSuperAdmin: boolean;
+  isActive: boolean;
+}
+
+export interface UserHospitalAccess {
+  hospitalId: string;
+  hospitalName: string;
+  hospitalCode: string | null;
+  hospitalLocation: string | null;
+  role: HospitalRole | "SUPER_ADMIN";
+}
+
+export async function createSession(userId: string): Promise<void> {
+  const db = getDb();
+  const rawToken = generateSessionToken();
+  const tokenHash = hashSessionToken(rawToken);
+  const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
+
+  await db.insert(sessions).values({
+    userId,
+    tokenHash,
+    expiresAt,
+  });
+
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: expiresAt,
+  });
+}
+
+export async function destroyCurrentSession(): Promise<void> {
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (rawToken) {
+    try {
+      const db = getDb();
+      await db
+        .delete(sessions)
+        .where(eq(sessions.tokenHash, hashSessionToken(rawToken)));
+    } catch {
+      // Ignore if DB unavailable during logout
+    }
+  }
+  cookieStore.delete(SESSION_COOKIE_NAME);
+}
+
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+  const db = getDb();
+  await db.delete(sessions).where(eq(sessions.userId, userId));
+}
+
+export async function getCurrentUser(): Promise<AuthUser | null> {
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!rawToken) return null;
+
+  const db = getDb();
+  const tokenHash = hashSessionToken(rawToken);
+  const now = new Date();
+
+  const rows = await db
+    .select({
+      id: users.id,
+      username: users.username,
+      fullName: users.fullName,
+      isSuperAdmin: users.isSuperAdmin,
+      isActive: users.isActive,
+    })
+    .from(sessions)
+    .innerJoin(users, eq(sessions.userId, users.id))
+    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)))
+    .limit(1);
+
+  const user = rows[0];
+  if (!user || !user.isActive) return null;
+  return user;
+}
+
+export async function getUserHospitals(user: AuthUser): Promise<UserHospitalAccess[]> {
+  const db = getDb();
+
+  if (user.isSuperAdmin) {
+    const allHospitals = await db
+      .select()
+      .from(hospitals)
+      .where(eq(hospitals.isActive, true));
+    return allHospitals.map((h) => ({
+      hospitalId: h.id,
+      hospitalName: h.name,
+      hospitalCode: h.code,
+      hospitalLocation: h.location,
+      role: "SUPER_ADMIN",
+    }));
+  }
+
+  const rows = await db
+    .select({
+      hospitalId: hospitals.id,
+      hospitalName: hospitals.name,
+      hospitalCode: hospitals.code,
+      hospitalLocation: hospitals.location,
+      role: hospitalMemberships.role,
+    })
+    .from(hospitalMemberships)
+    .innerJoin(hospitals, eq(hospitalMemberships.hospitalId, hospitals.id))
+    .where(
+      and(eq(hospitalMemberships.userId, user.id), eq(hospitals.isActive, true))
+    );
+
+  return rows;
+}
+
+export async function verifyHospitalAccess(
+  user: AuthUser,
+  hospitalId: string
+): Promise<{ allowed: boolean; role: HospitalRole | "SUPER_ADMIN" | null }> {
+  const db = getDb();
+
+  if (user.isSuperAdmin) {
+    const h = await db
+      .select({ id: hospitals.id })
+      .from(hospitals)
+      .where(and(eq(hospitals.id, hospitalId), eq(hospitals.isActive, true)))
+      .limit(1);
+    return { allowed: h.length > 0, role: h.length > 0 ? "SUPER_ADMIN" : null };
+  }
+
+  const rows = await db
+    .select({ role: hospitalMemberships.role })
+    .from(hospitalMemberships)
+    .innerJoin(hospitals, eq(hospitalMemberships.hospitalId, hospitals.id))
+    .where(
+      and(
+        eq(hospitalMemberships.userId, user.id),
+        eq(hospitalMemberships.hospitalId, hospitalId),
+        eq(hospitals.isActive, true)
+      )
+    )
+    .limit(1);
+
+  if (rows.length === 0) return { allowed: false, role: null };
+  return { allowed: true, role: rows[0].role };
+}
