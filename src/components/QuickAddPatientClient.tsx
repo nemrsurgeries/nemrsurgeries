@@ -114,8 +114,8 @@ export function QuickAddPatientClient({
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
         {/* Identity */}
-        <div className="grid grid-cols-1 sm:grid-cols-6 gap-4">
-          <div className="sm:col-span-4">
+        <div className="grid grid-cols-2 sm:grid-cols-6 gap-4">
+          <div className="col-span-2 sm:col-span-4">
             <label htmlFor="qa-name" className={LABEL}>
               Patient name <span className="text-red-600">*</span>
             </label>
@@ -137,7 +137,7 @@ export function QuickAddPatientClient({
               <p className="text-xs text-red-600 mt-1">{errors.patientName}</p>
             )}
           </div>
-          <div className="sm:col-span-2">
+          <div className="col-span-1 sm:col-span-2">
             <label htmlFor="qa-age" className={LABEL}>
               Age (yrs)
             </label>
@@ -154,7 +154,7 @@ export function QuickAddPatientClient({
             />
           </div>
 
-          <div className="sm:col-span-3">
+          <div className="col-span-1 sm:col-span-3">
             <span className={LABEL}>Side</span>
             <SegmentedControl
               ariaLabel="Side"
@@ -168,7 +168,7 @@ export function QuickAddPatientClient({
               ]}
             />
           </div>
-          <div className="sm:col-span-3">
+          <div className="col-span-2 sm:col-span-3">
             <label htmlFor="qa-mrn" className={LABEL}>
               MRN / ID
             </label>

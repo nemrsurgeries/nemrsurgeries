@@ -198,7 +198,7 @@ export function HospitalWorkspaceClient({
                 setStatusFilter("");
                 setEchoAlertOnly(false);
               }}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 !statusFilter && !echoAlertOnly
                   ? "bg-[#16325c] text-white"
                   : "text-slate-600 hover:bg-slate-100"
@@ -212,13 +212,14 @@ export function HospitalWorkspaceClient({
                 setEchoAlertOnly(false);
                 setStatusFilter((prev) => (prev === "ready" ? "" : "ready"));
               }}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 statusFilter === "ready" && !echoAlertOnly
                   ? "bg-[#16325c] text-white"
                   : "text-slate-600 hover:bg-slate-100"
               }`}
             >
-              Ready for OR ({kpis.ready})
+              <span className="sm:hidden">Ready</span>
+              <span className="hidden sm:inline">Ready for OR</span> ({kpis.ready})
             </button>
             <button
               type="button"
@@ -226,7 +227,7 @@ export function HospitalWorkspaceClient({
                 setEchoAlertOnly(false);
                 setStatusFilter((prev) => (prev === "pending" ? "" : "pending"));
               }}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 statusFilter === "pending" && !echoAlertOnly
                   ? "bg-[#16325c] text-white"
                   : "text-slate-600 hover:bg-slate-100"
@@ -240,7 +241,7 @@ export function HospitalWorkspaceClient({
                 setStatusFilter("");
                 setEchoAlertOnly((prev) => !prev);
               }}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 echoAlertOnly
                   ? "bg-red-600 text-white"
                   : kpis.echoAlerts > 0
@@ -251,7 +252,7 @@ export function HospitalWorkspaceClient({
               {kpis.echoAlerts > 0 && (
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               )}
-              Echo &gt;60y ({kpis.echoAlerts})
+              Echo<span className="hidden sm:inline"> &gt;60y</span> ({kpis.echoAlerts})
             </button>
           </div>
 

@@ -170,7 +170,7 @@ export function PatientSummaryHeader({
                             critical ? "text-red-600" : "text-amber-700"
                           }`}
                         />
-                        <span className="flex-1 min-w-0 truncate">
+                        <span className="flex-1 min-w-0 leading-snug sm:truncate">
                           {item.message}
                         </span>
                         <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:translate-x-0.5 transition" />
