@@ -112,10 +112,12 @@ export function PatientFormClient({
   const [deleting, setDeleting] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
-  const savedSnapshotRef = useRef<string>(JSON.stringify(initialData));
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
+    JSON.stringify(initialData)
+  );
   const isDirty = useMemo(
-    () => JSON.stringify(form) !== savedSnapshotRef.current,
-    [form]
+    () => JSON.stringify(form) !== savedSnapshot,
+    [form, savedSnapshot]
   );
 
   // Warn before leaving tab with unsaved changes
@@ -247,6 +249,7 @@ export function PatientFormClient({
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
       return false;
     }
+    const snapshotToSave = JSON.stringify(form);
     setSaving(true);
     setError(null);
 
@@ -300,7 +303,7 @@ export function PatientFormClient({
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save changes");
-      savedSnapshotRef.current = JSON.stringify(form);
+      setSavedSnapshot(snapshotToSave);
       toast.success("Patient profile updated");
       router.refresh();
       return true;
