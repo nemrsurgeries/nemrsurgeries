@@ -317,28 +317,28 @@ export function AdminDashboardClient() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-white p-1 border border-slate-200 shadow-xs self-start">
+        <div className="flex w-full sm:w-auto sm:inline-flex rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
           <button
             onClick={() => setActiveTab("hospitals")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
               activeTab === "hospitals"
                 ? "bg-[#16325c] text-white"
                 : "text-slate-600 hover:bg-slate-100"
             }`}
           >
-            <Building2 className="w-4 h-4" />
-            Hospitals ({hospitals.length})
+            <Building2 className="w-4 h-4 shrink-0" />
+            <span>Hospitals ({hospitals.length})</span>
           </button>
           <button
             onClick={() => setActiveTab("users")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
               activeTab === "users"
                 ? "bg-[#16325c] text-white"
                 : "text-slate-600 hover:bg-slate-100"
             }`}
           >
-            <Users className="w-4 h-4" />
-            Doctors & Supervisors ({users.length})
+            <Users className="w-4 h-4 shrink-0" />
+            <span>Staff ({users.length})</span>
           </button>
         </div>
       </div>
@@ -398,9 +398,11 @@ export function AdminDashboardClient() {
                 <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
                   <div
                     className={`h-full transition-all ${
-                      p.percentUsed > 85 ? "bg-amber-500" : "bg-[#16325c]"
+                      p.percentUsed > 85
+                        ? "bg-amber-500"
+                        : "bg-[#16325c] dark:bg-sky-400"
                     }`}
-                    style={{ width: `${p.percentUsed}%` }}
+                    style={{ width: `${Math.max(p.percentUsed, p.fileCount > 0 ? 3 : 0)}%` }}
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-600">

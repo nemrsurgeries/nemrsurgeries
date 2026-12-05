@@ -42,6 +42,10 @@ body {
   background-color: #111a2e !important;
 }
 
+.dark .bg-slate-50\/30:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-slate-50\/40:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-slate-50\/50:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-slate-50\/60:not(.paper-sheet):not(.paper-sheet *),
 .dark .bg-slate-50\/70:not(.paper-sheet):not(.paper-sheet *),
 .dark .bg-slate-50\/80:not(.paper-sheet):not(.paper-sheet *),
 .dark .bg-slate-100:not(.paper-sheet):not(.paper-sheet *) {
@@ -68,8 +72,13 @@ body {
 }
 
 .dark .bg-amber-50:not(.paper-sheet):not(.paper-sheet *),
-.dark .bg-amber-50\/70:not(.paper-sheet):not(.paper-sheet *) {
-  background-color: rgba(245, 158, 11, 0.14) !important;
+.dark .bg-amber-50\/70:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-amber-100:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+
+.dark .bg-indigo-50:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: rgba(99, 102, 241, 0.16) !important;
 }
 
 .dark .bg-red-50:not(.paper-sheet):not(.paper-sheet *),
@@ -107,6 +116,14 @@ body {
 
 .dark .border-purple-200:not(.paper-sheet):not(.paper-sheet *) {
   border-color: rgba(168, 85, 247, 0.35) !important;
+}
+
+.dark .border-indigo-200:not(.paper-sheet):not(.paper-sheet *) {
+  border-color: rgba(99, 102, 241, 0.35) !important;
+}
+
+.dark .border-sky-200:not(.paper-sheet):not(.paper-sheet *) {
+  border-color: rgba(56, 189, 248, 0.35) !important;
 }
 
 .dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
@@ -154,6 +171,10 @@ body {
 
 .dark .text-purple-800:not(.paper-sheet):not(.paper-sheet *) {
   color: #d8b4fe !important;
+}
+
+.dark .text-indigo-800:not(.paper-sheet):not(.paper-sheet *) {
+  color: #a5b4fc !important;
 }
 
 /* Form Controls in Dark Mode */
