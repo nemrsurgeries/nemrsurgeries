@@ -23,7 +23,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const normalizedUsername = parsed.data.username.trim().toLowerCase();
+    const rawInput = parsed.data.username.trim().toLowerCase();
+    const superAdminEmail = (
+      process.env.SUPER_ADMIN_EMAIL || "nemrsurgeries@gmail.com"
+    )
+      .trim()
+      .toLowerCase();
+    const normalizedUsername =
+      rawInput === superAdminEmail || rawInput === "nemrsurgeries@gmail.com"
+        ? "nemrsurgeries"
+        : rawInput;
     const db = getDb();
 
     const rows = await db
