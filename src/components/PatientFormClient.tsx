@@ -17,12 +17,18 @@ import type {
   AnestheticClearance,
   AttachmentCategory,
   DiabetesStatus,
+  DoctorCaseRole,
   EcgStatus,
   FundingStatus,
   LimbDominance,
 } from "@/db/schema";
-import { FUNDING_OPTIONS, VIROLOGY_OPTIONS } from "@/lib/constants";
+import {
+  DOCTOR_CASE_ROLE_OPTIONS,
+  FUNDING_OPTIONS,
+  VIROLOGY_OPTIONS,
+} from "@/lib/constants";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { CustomSelect } from "@/components/CustomSelect";
 import {
   MediaUploadSection,
   type AttachmentItem,
@@ -36,6 +42,8 @@ export interface PatientFormData {
   limbDominance: LimbDominance | "";
   dateOfAdmission: string;
   mrnId: string;
+  doctorRole: DoctorCaseRole | "";
+  doctorRoleOther: string;
 
   fractureDescription: string;
   dateOfFracture: string;
@@ -74,6 +82,8 @@ const EMPTY_FORM: PatientFormData = {
   limbDominance: "",
   dateOfAdmission: "",
   mrnId: "",
+  doctorRole: "",
+  doctorRoleOther: "",
   fractureDescription: "",
   dateOfFracture: "",
   relevantMedicalHistory: "",
@@ -312,6 +322,16 @@ export function PatientFormClient({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.doctorRole) {
+      setError("Please select your role in this patient's case.");
+      toast.error("Please select your role in this case");
+      return;
+    }
+    if (form.doctorRole === "OTHER" && !form.doctorRoleOther.trim()) {
+      setError("Please specify your role in this patient's case.");
+      toast.error("Please specify your custom role");
+      return;
+    }
     setSaving(true);
     setError(null);
     setSavedNotice(null);
@@ -324,6 +344,9 @@ export function PatientFormClient({
         limbDominance: form.limbDominance || null,
         dateOfAdmission: form.dateOfAdmission || null,
         mrnId: form.mrnId || null,
+        doctorRole: form.doctorRole || null,
+        doctorRoleOther:
+          form.doctorRole === "OTHER" ? form.doctorRoleOther.trim() || null : null,
 
         fractureDescription: form.fractureDescription || null,
         dateOfFracture: form.dateOfFracture || null,
@@ -537,9 +560,9 @@ export function PatientFormClient({
       {/* SECTION 1: PATIENT IDENTIFICATION & CLINICAL DEMOGRAPHICS */}
       <section
         id="sec-demographics"
-        className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+        className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs"
       >
-        <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3">
+        <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3 rounded-t-2xl">
           <h2 className="text-sm font-bold uppercase tracking-wide text-[#16325c]">
             1. Patient Identification & Clinical Demographics
           </h2>
@@ -638,6 +661,34 @@ export function PatientFormClient({
               className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
             />
           </div>
+
+          <div className="sm:col-span-2 lg:col-span-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Doctor&apos;s Role in Case *
+            </label>
+            <CustomSelect
+              value={form.doctorRole}
+              onChange={(v) => setField("doctorRole", v as DoctorCaseRole)}
+              placeholder="Select your role..."
+              options={DOCTOR_CASE_ROLE_OPTIONS}
+            />
+          </div>
+
+          {form.doctorRole === "OTHER" && (
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Specify Role *
+              </label>
+              <input
+                type="text"
+                required
+                value={form.doctorRoleOther}
+                onChange={(e) => setField("doctorRoleOther", e.target.value)}
+                placeholder="e.g. Trauma Team Lead, On-Call Senior..."
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+              />
+            </div>
+          )}
         </div>
       </section>
 

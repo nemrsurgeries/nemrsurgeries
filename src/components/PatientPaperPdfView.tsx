@@ -11,7 +11,7 @@ import {
   Printer,
 } from "lucide-react";
 import type { AttachmentCategory } from "@/db/schema";
-import { FUNDING_OPTIONS } from "@/lib/constants";
+import { formatDoctorCaseRole, FUNDING_OPTIONS } from "@/lib/constants";
 import type { PatientFormData } from "@/components/PatientFormClient";
 
 export interface PaperAttachmentItem {
@@ -575,6 +575,12 @@ export function PatientPaperPdfView({
             <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1">
               <span>
                 Prepared by: <strong>{patient.createdByName || "—"}</strong>
+                {formatDoctorCaseRole(
+                  patient.doctorRole,
+                  patient.doctorRoleOther
+                )
+                  ? ` (${formatDoctorCaseRole(patient.doctorRole, patient.doctorRoleOther)})`
+                  : ""}
                 {patient.updatedByName
                   ? ` • Updated by: ${patient.updatedByName}`
                   : ""}

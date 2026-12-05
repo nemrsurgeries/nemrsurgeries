@@ -1,4 +1,8 @@
-import type { AttachmentCategory, FundingStatus } from "@/db/schema";
+import type {
+  AttachmentCategory,
+  DoctorCaseRole,
+  FundingStatus,
+} from "@/db/schema";
 
 export const ATTACHMENT_CATEGORY_META: Record<
   AttachmentCategory,
@@ -64,3 +68,35 @@ export const FUNDING_LABELS: Record<FundingStatus, string> = {
   PRIVATE_PAID: "Private / Self-Pay (Paid)",
   PRIVATE_PENDING: "Private / Pending Payment (لسة)",
 };
+
+export const DOCTOR_CASE_ROLE_OPTIONS: {
+  value: DoctorCaseRole;
+  label: string;
+}[] = [
+  { value: "MAIN_SURGEON", label: "Main Surgeon (Operator)" },
+  { value: "FIRST_ASSISTANT", label: "First Assistant" },
+  { value: "SECOND_ASSISTANT", label: "Second Assistant" },
+  { value: "RESIDENT", label: "Resident / On-Call" },
+  { value: "CONSULTANT", label: "Consultant / Supervisor" },
+  { value: "OTHER", label: "Other" },
+];
+
+export const DOCTOR_CASE_ROLE_LABELS: Record<DoctorCaseRole, string> = {
+  MAIN_SURGEON: "Main Surgeon",
+  FIRST_ASSISTANT: "First Assistant",
+  SECOND_ASSISTANT: "Second Assistant",
+  RESIDENT: "Resident / On-Call",
+  CONSULTANT: "Consultant / Supervisor",
+  OTHER: "Other",
+};
+
+export function formatDoctorCaseRole(
+  role?: DoctorCaseRole | "" | null,
+  other?: string | null
+): string | null {
+  if (!role) return null;
+  if (role === "OTHER") {
+    return other?.trim() || "Other";
+  }
+  return DOCTOR_CASE_ROLE_LABELS[role] ?? null;
+}

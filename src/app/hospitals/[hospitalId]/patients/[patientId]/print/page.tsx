@@ -114,6 +114,8 @@ export default async function PatientPaperPdfPage(props: {
     limbDominance: patient.limbDominance ?? "",
     dateOfAdmission: patient.dateOfAdmission ?? "",
     mrnId: patient.mrnId ?? "",
+    doctorRole: patient.doctorRole ?? "",
+    doctorRoleOther: patient.doctorRoleOther ?? "",
     fractureDescription: patient.fractureDescription ?? "",
     dateOfFracture: patient.dateOfFracture ?? "",
     relevantMedicalHistory: patient.relevantMedicalHistory ?? "",

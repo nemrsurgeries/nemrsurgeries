@@ -80,6 +80,13 @@ export type FundingStatus =
   | "INSURANCE_VOUCHER"
   | "PRIVATE_PAID"
   | "PRIVATE_PENDING";
+export type DoctorCaseRole =
+  | "MAIN_SURGEON"
+  | "FIRST_ASSISTANT"
+  | "SECOND_ASSISTANT"
+  | "RESIDENT"
+  | "CONSULTANT"
+  | "OTHER";
 
 export const patients = pgTable(
   "patients",
@@ -96,6 +103,8 @@ export const patients = pgTable(
     limbDominance: text("limb_dominance").$type<LimbDominance>(),
     dateOfAdmission: text("date_of_admission"),
     mrnId: text("mrn_id"),
+    doctorRole: text("doctor_role").$type<DoctorCaseRole>(),
+    doctorRoleOther: text("doctor_role_other"),
 
     // 2. Fracture Details & Clinical History
     fractureDescription: text("fracture_description"),

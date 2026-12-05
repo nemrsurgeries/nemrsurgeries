@@ -7,6 +7,18 @@ export const patientPayloadSchema = z.object({
   limbDominance: z.enum(["RIGHT", "LEFT"]).optional().nullable(),
   dateOfAdmission: z.string().trim().max(40).optional().nullable(),
   mrnId: z.string().trim().max(80).optional().nullable(),
+  doctorRole: z
+    .enum([
+      "MAIN_SURGEON",
+      "FIRST_ASSISTANT",
+      "SECOND_ASSISTANT",
+      "RESIDENT",
+      "CONSULTANT",
+      "OTHER",
+    ])
+    .optional()
+    .nullable(),
+  doctorRoleOther: z.string().trim().max(120).optional().nullable(),
 
   fractureDescription: z.string().trim().max(2000).optional().nullable(),
   dateOfFracture: z.string().trim().max(40).optional().nullable(),

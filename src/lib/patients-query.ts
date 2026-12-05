@@ -6,6 +6,7 @@ import {
   users,
   type AnestheticClearance,
   type DiabetesStatus,
+  type DoctorCaseRole,
   type EcgStatus,
   type FundingStatus,
   type LimbDominance,
@@ -17,6 +18,8 @@ export interface PatientSummary {
   age: number | null;
   phoneNo: string | null;
   mrnId: string | null;
+  doctorRole: DoctorCaseRole | null;
+  doctorRoleOther: string | null;
   limbDominance: LimbDominance | null;
   dateOfAdmission: string | null;
   fractureDescription: string | null;
@@ -98,6 +101,8 @@ export async function listHospitalPatients(
         age: patients.age,
         phoneNo: patients.phoneNo,
         mrnId: patients.mrnId,
+        doctorRole: patients.doctorRole,
+        doctorRoleOther: patients.doctorRoleOther,
         limbDominance: patients.limbDominance,
         dateOfAdmission: patients.dateOfAdmission,
         fractureDescription: patients.fractureDescription,
@@ -138,6 +143,8 @@ export async function listHospitalPatients(
     age: r.age,
     phoneNo: r.phoneNo,
     mrnId: r.mrnId,
+    doctorRole: r.doctorRole,
+    doctorRoleOther: r.doctorRoleOther,
     limbDominance: r.limbDominance,
     dateOfAdmission: r.dateOfAdmission,
     fractureDescription: r.fractureDescription,

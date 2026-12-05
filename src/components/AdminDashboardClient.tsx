@@ -660,19 +660,21 @@ export function AdminDashboardClient() {
                   ]}
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Role in Hospital
-                </label>
-                <CustomSelect
-                  value={uRole}
-                  onChange={(v) => setURole(v as HospitalRole)}
-                  options={[
-                    { value: "DOCTOR", label: "Doctor" },
-                    { value: "SUPERVISOR", label: "Supervisor" },
-                  ]}
-                />
-              </div>
+              {uHospitalId && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Role in Hospital
+                  </label>
+                  <CustomSelect
+                    value={uRole}
+                    onChange={(v) => setURole(v as HospitalRole)}
+                    options={[
+                      { value: "DOCTOR", label: "Doctor" },
+                      { value: "SUPERVISOR", label: "Supervisor" },
+                    ]}
+                  />
+                </div>
+              )}
             </div>
             <div className="flex justify-end gap-2">
               <button

@@ -16,7 +16,11 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { FUNDING_LABELS, FUNDING_OPTIONS } from "@/lib/constants";
+import {
+  formatDoctorCaseRole,
+  FUNDING_LABELS,
+  FUNDING_OPTIONS,
+} from "@/lib/constants";
 import type { PatientSummary } from "@/lib/patients-query";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -618,9 +622,14 @@ export function HospitalWorkspaceClient({
                     </div>
 
                     <div className="text-xs text-slate-500 sm:text-right border-l border-slate-100 pl-3">
-                      <div className="truncate max-w-[130px]">
+                      <div className="truncate max-w-[160px] font-medium text-slate-700">
                         {p.createdByName}
                       </div>
+                      {formatDoctorCaseRole(p.doctorRole, p.doctorRoleOther) && (
+                        <div className="text-[11px] text-[#16325c] font-semibold truncate max-w-[160px]">
+                          {formatDoctorCaseRole(p.doctorRole, p.doctorRoleOther)}
+                        </div>
+                      )}
                       {p.dateOfAdmission && (
                         <div className="font-mono text-[11px]">
                           Adm: {p.dateOfAdmission}
