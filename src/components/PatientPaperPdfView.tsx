@@ -215,7 +215,7 @@ export function PatientPaperPdfView({
   }
 
   return (
-    <div className="min-h-screen bg-slate-200/80 py-6 px-3 sm:px-6 print:bg-white print:p-0">
+    <div className="min-h-screen print:min-h-0 bg-slate-200/80 py-6 px-3 sm:px-6 print:bg-white print:p-0">
       {/* Dedicated A4 Print CSS */}
       <style jsx global>{`
         /* Zero page margins: the browser then has no room to print its own
@@ -229,18 +229,24 @@ export function PatientPaperPdfView({
           html,
           body {
             background: #ffffff !important;
+            min-height: 0 !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 0 !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
           .paper-sheet {
+            display: block !important;
             box-shadow: none !important;
             border: none !important;
             border-radius: 0 !important;
             margin: 0 !important;
             padding: 8mm 11mm !important;
-            max-width: none !important;
-            width: 210mm !important;
-            min-height: 290mm !important;
+            width: 100% !important;
+            max-width: 210mm !important;
+            min-height: 0 !important;
+            height: auto !important;
           }
           /* Tighter vertical rhythm so the form fits one A4 page. */
           .paper-sheet .paper-body > * {

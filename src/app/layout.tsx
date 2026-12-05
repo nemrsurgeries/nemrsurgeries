@@ -46,7 +46,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen font-sans antialiased text-slate-900 bg-[#f4f7fb] selection:bg-sky-200 selection:text-[#16325c]">
+      <body className="min-h-screen print:min-h-0 font-sans antialiased text-slate-900 bg-[#f4f7fb] selection:bg-sky-200 selection:text-[#16325c]">
         {children}
         <ThemeToaster />
       </body>

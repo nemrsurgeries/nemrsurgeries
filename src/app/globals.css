@@ -246,10 +246,14 @@ body {
   body {
     background: #ffffff !important;
     color: #0f172a !important;
+    min-height: 0 !important;
+    height: auto !important;
   }
-  /* Hide the app's top bar, but keep the paper form's own banner header. */
+  /* Hide the app's top bar and toast container, but keep the paper form's own banner header. */
   header:not(.paper-sheet header),
-  .no-print {
+  .no-print,
+  [data-sonner-toaster],
+  section[aria-label^="Notifications"] {
     display: none !important;
   }
   /* Print the paper's navy banner and status colours even when the
