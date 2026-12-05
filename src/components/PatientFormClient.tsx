@@ -107,7 +107,6 @@ export function PatientFormClient({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<DemographicsErrors>({});
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pdfPromptOpen, setPdfPromptOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -250,7 +249,6 @@ export function PatientFormClient({
     }
     setSaving(true);
     setError(null);
-    setSavedNotice(null);
 
     try {
       const payload = {
@@ -303,7 +301,6 @@ export function PatientFormClient({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save changes");
       savedSnapshotRef.current = JSON.stringify(form);
-      setSavedNotice("Patient profile updated successfully.");
       toast.success("Patient profile updated");
       router.refresh();
       return true;
@@ -492,11 +489,6 @@ export function PatientFormClient({
       {error && (
         <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
           {error}
-        </div>
-      )}
-      {savedNotice && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
-          {savedNotice}
         </div>
       )}
 

@@ -81,7 +81,6 @@ export function AdminDashboardClient() {
   const [storage, setStorage] = useState<StorageUsageResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Create hospital form
   const [hName, setHName] = useState("");
@@ -150,9 +149,7 @@ export function AdminDashboardClient() {
   }, [loadData]);
 
   function showNotice(msg: string) {
-    setNotice(msg);
     toast.success(msg);
-    setTimeout(() => setNotice(null), 4000);
   }
 
   async function handleCreateHospital(e: React.FormEvent) {
@@ -401,11 +398,6 @@ export function AdminDashboardClient() {
       {error && (
         <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
           {error}
-        </div>
-      )}
-      {notice && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
-          {notice}
         </div>
       )}
 
