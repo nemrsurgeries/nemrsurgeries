@@ -76,7 +76,7 @@ export function CustomSelect({
       {open && (
         <div
           role="listbox"
-          className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-full sm:w-72 z-30 rounded-xl bg-white border border-slate-200 shadow-xl py-1.5 overflow-hidden"
+          className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 min-w-full w-max max-w-[min(90vw,20rem)] z-40 rounded-xl bg-white border border-slate-200 shadow-xl py-1.5 overflow-hidden"
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;
