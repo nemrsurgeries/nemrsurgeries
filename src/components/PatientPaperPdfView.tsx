@@ -13,6 +13,7 @@ import {
 import type { AttachmentCategory } from "@/db/schema";
 import { formatDoctorCaseRole, FUNDING_OPTIONS } from "@/lib/constants";
 import type { PatientFormData } from "@/components/PatientFormClient";
+import { isLocationUrl } from "@/components/HospitalLocationLink";
 import { computeReadiness } from "@/lib/readiness";
 
 export interface PaperAttachmentItem {
@@ -317,8 +318,27 @@ export function PatientPaperPdfView({
                 </h1>
                 <p className="text-[10.5px] text-sky-200 mt-0.5">
                   Department of Orthopedics • {hospitalName}
-                  {hospitalLocation ? ` (${hospitalLocation})` : ""} • Mandatory
-                  Pre-Op Assessment
+                  {hospitalLocation ? (
+                    isLocationUrl(hospitalLocation) ? (
+                      <>
+                        {" "}
+                        •{" "}
+                        <a
+                          href={hospitalLocation.trim()}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline text-sky-100"
+                        >
+                          Hospital Map
+                        </a>
+                      </>
+                    ) : (
+                      ` (${hospitalLocation})`
+                    )
+                  ) : (
+                    ""
+                  )}{" "}
+                  • Mandatory Pre-Op Assessment
                 </p>
               </div>
               {patient.mrnId && (

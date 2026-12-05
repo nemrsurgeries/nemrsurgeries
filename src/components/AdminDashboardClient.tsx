@@ -20,6 +20,7 @@ import type { HospitalRole } from "@/db/schema";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
+import { HospitalLocationLink } from "@/components/HospitalLocationLink";
 
 interface HospitalItem {
   id: string;
@@ -519,7 +520,7 @@ export function AdminDashboardClient() {
                   key={h.id}
                   className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <Link
                         href={`/hospitals/${h.slug || h.id}`}
@@ -543,7 +544,7 @@ export function AdminDashboardClient() {
                       </span>
                     </div>
                     {h.location && (
-                      <p className="text-xs text-slate-500">{h.location}</p>
+                      <HospitalLocationLink location={h.location} />
                     )}
                     <div className="flex items-center gap-4 text-xs text-slate-600 pt-1">
                       <span>

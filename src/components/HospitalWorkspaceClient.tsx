@@ -25,6 +25,7 @@ import type { PatientSummary } from "@/lib/patients-query";
 import { computeReadiness, isEchoRequired } from "@/lib/readiness";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
+import { HospitalLocationLink } from "@/components/HospitalLocationLink";
 
 export function HospitalWorkspaceClient({
   hospitalId,
@@ -174,18 +175,18 @@ export function HospitalWorkspaceClient({
     <div className="space-y-4">
       {/* Minimal Header matching Admin Dashboard */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 truncate">
               {hospitalName}
             </h1>
             {hospitalLocation && (
-              <p className="text-xs text-slate-500 mt-0.5">{hospitalLocation}</p>
+              <HospitalLocationLink location={hospitalLocation} className="mt-0.5" />
             )}
           </div>
           <Link
             href={`/hospitals/${hospitalSlug}/patients/new`}
-            className="sm:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition whitespace-nowrap"
+            className="sm:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" /> Add Patient
           </Link>

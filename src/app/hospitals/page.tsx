@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Building2, ChevronRight, MapPin } from "lucide-react";
 import { getCurrentUser, getUserHospitals } from "@/lib/auth";
 import { AppHeader } from "@/components/AppHeader";
+import { isLocationUrl } from "@/components/HospitalLocationLink";
 
 export default async function HospitalsPage() {
   const user = await getCurrentUser();
@@ -71,8 +72,13 @@ export default async function HospitalsPage() {
                     )}
                   </div>
                   {h.hospitalLocation && (
-                    <p className="text-xs text-slate-500 flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5" /> {h.hospitalLocation}
+                    <p className="text-xs text-slate-500 flex items-center gap-1 truncate">
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />{" "}
+                      <span className="truncate">
+                        {isLocationUrl(h.hospitalLocation)
+                          ? "Map location attached"
+                          : h.hospitalLocation}
+                      </span>
                     </p>
                   )}
                 </div>
