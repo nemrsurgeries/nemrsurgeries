@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
   AlertTriangle,
   CheckCircle2,
   Clock,
@@ -93,7 +92,6 @@ export function HospitalWorkspaceClient({
       try {
         const params = new URLSearchParams();
         if (q.trim()) params.set("q", q.trim());
-        if (clearance) params.set("clearance", clearance);
         if (funding) params.set("funding", funding);
         const res = await fetch(
           `/api/hospitals/${hospitalId}/patients?${params.toString()}`,
@@ -113,7 +111,7 @@ export function HospitalWorkspaceClient({
         }
       }
     },
-    [hospitalId, q, clearance, funding]
+    [hospitalId, q, funding]
   );
 
   useEffect(() => {
@@ -147,9 +145,19 @@ export function HospitalWorkspaceClient({
   }, [patients]);
 
   const visiblePatients = useMemo(() => {
-    if (!echoAlertOnly) return patients;
-    return patients.filter((p) => p.age !== null && p.age > 60 && !p.echoPerformed);
-  }, [patients, echoAlertOnly]);
+    return patients.filter((p) => {
+      if (echoAlertOnly) {
+        if (!(p.age !== null && p.age > 60 && !p.echoPerformed)) return false;
+      }
+      if (clearance === "APPROVED") {
+        return p.anestheticClearance === "APPROVED";
+      }
+      if (clearance === "PENDING_NOT_FIT") {
+        return p.anestheticClearance !== "APPROVED";
+      }
+      return true;
+    });
+  }, [patients, clearance, echoAlertOnly]);
 
   const hasActiveFilters = Boolean(q.trim() || clearance || funding || echoAlertOnly);
 
@@ -181,112 +189,102 @@ export function HospitalWorkspaceClient({
   }
 
   return (
-    <div className="space-y-5">
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            {hospitalName}
-          </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
-            {hospitalLocation ? `${hospitalLocation} • ` : ""}
-            Preoperative Orthopedic Cases
-          </p>
+    <div className="space-y-4">
+      {/* Minimal Header matching Admin Dashboard */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+              {hospitalName}
+            </h1>
+            {hospitalLocation && (
+              <p className="text-xs text-slate-500 mt-0.5">{hospitalLocation}</p>
+            )}
+          </div>
+          <Link
+            href={`/hospitals/${hospitalId}/patients/new`}
+            className="sm:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Patient
+          </Link>
         </div>
 
-        <Link
-          href={`/hospitals/${hospitalId}/patients/new`}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-sm hover:shadow transition"
-        >
-          <Plus className="w-4 h-4" /> Add Patient Profile
-        </Link>
+        <div className="flex items-center gap-2.5">
+          {/* Compact Segmented Status Filter Bar */}
+          <div className="flex flex-1 sm:flex-none items-center rounded-xl bg-white p-1 border border-slate-200 shadow-xs overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setClearance("");
+                setEchoAlertOnly(false);
+              }}
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                !clearance && !echoAlertOnly
+                  ? "bg-[#16325c] text-white"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              All ({kpis.total})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEchoAlertOnly(false);
+                setClearance((prev) => (prev === "APPROVED" ? "" : "APPROVED"));
+              }}
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                clearance === "APPROVED" && !echoAlertOnly
+                  ? "bg-[#16325c] text-white"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              OR Ready ({kpis.fit})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEchoAlertOnly(false);
+                setClearance((prev) =>
+                  prev === "PENDING_NOT_FIT" ? "" : "PENDING_NOT_FIT"
+                );
+              }}
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                clearance === "PENDING_NOT_FIT" && !echoAlertOnly
+                  ? "bg-[#16325c] text-white"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              Pending ({kpis.pending})
+            </button>
+            <button
+              type="button"
+              onClick={() => setEchoAlertOnly((prev) => !prev)}
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                echoAlertOnly
+                  ? "bg-red-600 text-white"
+                  : kpis.echoAlerts > 0
+                  ? "text-red-600 hover:bg-red-50"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              {kpis.echoAlerts > 0 && (
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              )}
+              Echo &gt;60y ({kpis.echoAlerts})
+            </button>
+          </div>
+
+          <Link
+            href={`/hospitals/${hospitalId}/patients/new`}
+            className="hidden sm:inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-xs transition whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4 shrink-0" /> Add Patient
+          </Link>
+        </div>
       </div>
 
-      {/* KPI Triage Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <button
-          type="button"
-          onClick={clearAllFilters}
-          className={`text-left rounded-2xl border p-4 transition cursor-pointer ${
-            !hasActiveFilters
-              ? "bg-white border-[#16325c]/40 ring-2 ring-[#16325c]/10 shadow-xs"
-              : "bg-white border-slate-200 hover:border-slate-300 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Active Cases</span>
-            <Activity className="w-4 h-4 text-[#16325c]" />
-          </div>
-          <div className="text-2xl font-bold text-slate-900 mt-1.5 font-mono">
-            {kpis.total}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setEchoAlertOnly(false);
-            setClearance((prev) => (prev === "APPROVED" ? "" : "APPROVED"));
-          }}
-          className={`text-left rounded-2xl border p-4 transition cursor-pointer ${
-            clearance === "APPROVED" && !echoAlertOnly
-              ? "bg-emerald-50/70 border-emerald-400 ring-2 ring-emerald-500/15 shadow-xs"
-              : "bg-white border-slate-200 hover:border-emerald-300 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-emerald-700">
-            <span>OR Ready (Fit)</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          </div>
-          <div className="text-2xl font-bold text-emerald-800 mt-1.5 font-mono">
-            {kpis.fit}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setEchoAlertOnly(false);
-            setClearance((prev) =>
-              prev === "PENDING_NOT_FIT" ? "" : "PENDING_NOT_FIT"
-            );
-          }}
-          className={`text-left rounded-2xl border p-4 transition cursor-pointer ${
-            clearance === "PENDING_NOT_FIT" && !echoAlertOnly
-              ? "bg-amber-50/70 border-amber-400 ring-2 ring-amber-500/15 shadow-xs"
-              : "bg-white border-slate-200 hover:border-amber-300 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-amber-800">
-            <span>Pending Clearance</span>
-            <Clock className="w-4 h-4 text-amber-600" />
-          </div>
-          <div className="text-2xl font-bold text-amber-900 mt-1.5 font-mono">
-            {kpis.pending}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setEchoAlertOnly((prev) => !prev)}
-          className={`text-left rounded-2xl border p-4 transition cursor-pointer ${
-            echoAlertOnly
-              ? "bg-red-50/80 border-red-400 ring-2 ring-red-500/15 shadow-xs"
-              : "bg-white border-slate-200 hover:border-red-300 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-red-700">
-            <span>Echo Alerts (&gt;60y)</span>
-            <AlertTriangle className="w-4 h-4 text-red-600" />
-          </div>
-          <div className="text-2xl font-bold text-red-700 mt-1.5 font-mono">
-            {kpis.echoAlerts}
-          </div>
-        </button>
-      </div>
-
-      {/* Filters + View Toggle */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex flex-col lg:flex-row gap-3">
+      {/* Lightweight Search + Funding + View Toggle Row */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs flex flex-col sm:flex-row gap-2.5">
         <div className="flex-1 relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -294,7 +292,7 @@ export function HospitalWorkspaceClient({
             type="text"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search patient name, MRN, phone, or fracture... (Press /)"
+            placeholder="Search patients, MRN, phone, or fracture..."
             className="w-full pl-10 pr-8 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c] focus:border-transparent transition"
           />
           {q && (
@@ -309,17 +307,7 @@ export function HospitalWorkspaceClient({
           )}
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
-          <select
-            value={clearance}
-            onChange={(e) => setClearance(e.target.value)}
-            className="flex-1 sm:flex-none px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-          >
-            <option value="">All Anesthesia</option>
-            <option value="APPROVED">Approved (Fit)</option>
-            <option value="PENDING_NOT_FIT">Pending / Not Fit</option>
-          </select>
-
+        <div className="flex items-center gap-2">
           <select
             value={funding}
             onChange={(e) => setFunding(e.target.value)}
@@ -641,7 +629,7 @@ export function HospitalWorkspaceClient({
                   <div className="flex items-center justify-end gap-2">
                     <Link
                       href={`/hospitals/${hospitalId}/patients/${p.id}`}
-                      className="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#16325c] text-xs font-semibold transition"
+                      className="px-3.5 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition shadow-2xs"
                     >
                       Open Profile
                     </Link>

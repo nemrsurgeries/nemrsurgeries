@@ -70,8 +70,15 @@ export async function listHospitalPatients(
     );
   }
 
-  if (clearance === "APPROVED" || clearance === "PENDING_NOT_FIT") {
-    conditions.push(eq(patients.anestheticClearance, clearance));
+  if (clearance === "APPROVED") {
+    conditions.push(eq(patients.anestheticClearance, "APPROVED"));
+  } else if (clearance === "PENDING_NOT_FIT") {
+    conditions.push(
+      or(
+        eq(patients.anestheticClearance, "PENDING_NOT_FIT"),
+        isNull(patients.anestheticClearance)
+      )!
+    );
   }
 
   if (

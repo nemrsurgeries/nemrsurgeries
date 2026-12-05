@@ -20,6 +20,7 @@
 
 html {
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -126,8 +127,10 @@ body {
   border-color: rgba(56, 189, 248, 0.35) !important;
 }
 
-.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #1f2e4a !important;
+.dark .divide-slate-100 > *,
+.dark .divide-slate-200 > *,
+.dark tbody:not(.paper-sheet *) > tr {
+  border-color: rgba(148, 163, 184, 0.14) !important;
 }
 
 /* Typography */
@@ -206,6 +209,10 @@ body {
 
 /* Hover states in Dark Mode */
 .dark .hover\:bg-slate-50:hover:not(.paper-sheet *),
+.dark .hover\:bg-slate-50\/50:hover:not(.paper-sheet *),
+.dark .hover\:bg-slate-50\/60:hover:not(.paper-sheet *),
+.dark .hover\:bg-slate-50\/70:hover:not(.paper-sheet *),
+.dark .hover\:bg-slate-50\/80:hover:not(.paper-sheet *),
 .dark .hover\:bg-slate-100:hover:not(.paper-sheet *) {
   background-color: #1c2a44 !important;
 }

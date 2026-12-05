@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/AppHeader";
 export default async function HospitalsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (user.isSuperAdmin) redirect("/admin");
 
   const hospitals = await getUserHospitals(user);
 

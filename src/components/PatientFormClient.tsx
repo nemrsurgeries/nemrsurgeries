@@ -420,6 +420,13 @@ export function PatientFormClient({
     }
   }
 
+  function hasFilesFor(category: AttachmentCategory) {
+    return (
+      attachments.some((a) => a.category === category) ||
+      pendingByCategory[category].length > 0
+    );
+  }
+
   function renderAttachmentsFor(category: AttachmentCategory) {
     return (
       <MediaUploadSection
@@ -441,7 +448,7 @@ export function PatientFormClient({
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="space-y-6 pb-24">
       {/* Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <Link
             href={`/hospitals/${hospitalId}`}
@@ -449,56 +456,43 @@ export function PatientFormClient({
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back to {hospitalName}
           </Link>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-            {isEdit
-              ? `Patient Profile: ${form.patientName}`
-              : "New Preoperative Patient Profile"}
-          </h1>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+              {isEdit ? form.patientName : "New Patient"}
+            </h1>
+            {isEdit && form.mrnId && (
+              <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
+                MRN: {form.mrnId}
+              </span>
+            )}
+          </div>
           {isEdit && form.createdByName && (
             <p className="text-xs text-slate-500 mt-0.5">
               Created by {form.createdByName}
-              {form.updatedByName ? ` • Last updated by ${form.updatedByName}` : ""}
+              {form.updatedByName ? ` • Updated by ${form.updatedByName}` : ""}
             </p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 no-print">
-          {isEdit && (
-            <>
-              <Link
-                href={`/hospitals/${hospitalId}/patients/${form.id}/print`}
-                target="_blank"
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition"
-                title="Open Official A4 Paper Form PDF with Clickable Media Links"
-              >
-                <Printer className="w-4 h-4" /> Paper PDF
-              </Link>
-              <button
-                type="button"
-                onClick={() => setDeleteDialogOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-semibold cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" /> Delete
-              </button>
-            </>
-          )}
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-xs transition disabled:opacity-60 cursor-pointer"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Saving...
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4" />
-                {isEdit ? "Save Changes" : "Create Patient Profile"}
-              </>
-            )}
-          </button>
-        </div>
+        {isEdit && (
+          <div className="flex flex-wrap items-center gap-2 no-print">
+            <Link
+              href={`/hospitals/${hospitalId}/patients/${form.id}/print`}
+              target="_blank"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition"
+              title="Open Official A4 Paper Form PDF with Clickable Media Links"
+            >
+              <Printer className="w-4 h-4" /> Paper PDF
+            </Link>
+            <button
+              type="button"
+              onClick={() => setDeleteDialogOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-semibold cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" /> Delete
+            </button>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -512,26 +506,31 @@ export function PatientFormClient({
         </div>
       )}
 
-      {/* Sticky Section Jump-Nav */}
+      {/* Clean Sticky Section Jump-Nav */}
       <nav
         aria-label="Form sections"
-        className="sticky top-16 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-[#f4f7fb]/90 backdrop-blur-md border-y border-slate-200/80 no-print"
+        className="sticky top-16 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2 bg-[#f4f7fb]/90 backdrop-blur-md no-print"
       >
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {sectionLinks.map((sec) => (
-            <a
-              key={sec.id}
-              href={`#${sec.id}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-white border border-slate-200 text-slate-700 hover:border-[#16325c] hover:text-[#16325c] transition shrink-0 shadow-2xs"
-            >
-              {sec.done ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              ) : (
-                <span className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />
-              )}
-              {sec.label}
-            </a>
-          ))}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {sectionLinks.map((sec) => (
+              <a
+                key={sec.id}
+                href={`#${sec.id}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-white border border-slate-200 text-slate-700 hover:border-[#16325c] hover:text-[#16325c] transition shrink-0 shadow-2xs"
+              >
+                {sec.done ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                ) : (
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                )}
+                {sec.label}
+              </a>
+            ))}
+          </div>
+          <span className="hidden lg:inline-flex items-center text-[11px] font-mono text-slate-500 shrink-0">
+            {sectionLinks.filter((s) => s.done).length}/{sectionLinks.length}
+          </span>
         </div>
       </nav>
 
@@ -811,13 +810,13 @@ export function PatientFormClient({
           <hr className="border-slate-200" />
 
           {/* 4B. Radiological & Imaging Profile + Virology */}
-          <div className="space-y-5">
+          <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-900">
               B. Radiological & Imaging Profile
             </h3>
 
             {/* Pre-Reduction X-Ray */}
-            <div>
+            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
               <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
                 <input
                   type="checkbox"
@@ -829,11 +828,12 @@ export function PatientFormClient({
                 />
                 Pre-Reduction X-Ray Reviewed
               </label>
-              {renderAttachmentsFor("PRE_XRAY")}
+              {(form.preReductionXrayReviewed || hasFilesFor("PRE_XRAY")) &&
+                renderAttachmentsFor("PRE_XRAY")}
             </div>
 
             {/* Post-Reduction X-Ray */}
-            <div>
+            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
               <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
                 <input
                   type="checkbox"
@@ -845,11 +845,12 @@ export function PatientFormClient({
                 />
                 Post-Reduction X-Ray Reviewed
               </label>
-              {renderAttachmentsFor("POST_XRAY")}
+              {(form.postReductionXrayReviewed || hasFilesFor("POST_XRAY")) &&
+                renderAttachmentsFor("POST_XRAY")}
             </div>
 
             {/* New / Follow-up X-Ray */}
-            <div>
+            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
               <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
                 <input
                   type="checkbox"
@@ -861,11 +862,12 @@ export function PatientFormClient({
                 />
                 New / Follow-up X-Ray Reviewed (Images / Videos)
               </label>
-              {renderAttachmentsFor("FOLLOWUP_XRAY")}
+              {(form.followupXrayReviewed || hasFilesFor("FOLLOWUP_XRAY")) &&
+                renderAttachmentsFor("FOLLOWUP_XRAY")}
             </div>
 
             {/* CT Scan */}
-            <div>
+            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
               <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
                 <input
                   type="checkbox"
@@ -875,7 +877,8 @@ export function PatientFormClient({
                 />
                 CT Scan Performed / Evaluated (Videos)
               </label>
-              {renderAttachmentsFor("CT_VIDEO")}
+              {(form.ctScanEvaluated || hasFilesFor("CT_VIDEO")) &&
+                renderAttachmentsFor("CT_VIDEO")}
             </div>
 
             {/* Virology */}
@@ -929,13 +932,13 @@ export function PatientFormClient({
           <hr className="border-slate-200" />
 
           {/* 4C. Cardiac & Special Workup */}
-          <div className="space-y-5">
+          <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-900">
               C. Cardiac & Special Workup
             </h3>
 
             {/* ECG */}
-            <div>
+            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="text-sm font-semibold text-slate-800">
                   ECG Performed & Evaluated:
@@ -962,11 +965,12 @@ export function PatientFormClient({
                   </label>
                 ))}
               </div>
-              {renderAttachmentsFor("ECG")}
+              {(form.ecgStatus !== "NOT_DONE" || hasFilesFor("ECG")) &&
+                renderAttachmentsFor("ECG")}
             </div>
 
             {/* Echocardiography */}
-            <div>
+            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
               <div className="flex flex-wrap items-center gap-2.5">
                 <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
                   <input
@@ -984,7 +988,8 @@ export function PatientFormClient({
                   </span>
                 )}
               </div>
-              {renderAttachmentsFor("ECHO")}
+              {(form.echoPerformed || hasFilesFor("ECHO")) &&
+                renderAttachmentsFor("ECHO")}
             </div>
           </div>
         </div>
@@ -1107,14 +1112,18 @@ export function PatientFormClient({
                 <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
                 Unsaved changes
               </span>
-            ) : (
+            ) : isEdit ? (
               <span className="hidden sm:inline-flex items-center gap-1.5 text-slate-500">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                 All changes saved
               </span>
+            ) : (
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-slate-500">
+                New patient draft
+              </span>
             )}
             <span className="hidden md:inline text-slate-400">
-              Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] text-slate-600">Ctrl+S</kbd> to save
+              · <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] text-slate-600">Ctrl+S</kbd>
             </span>
           </div>
 

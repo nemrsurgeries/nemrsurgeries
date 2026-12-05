@@ -20,10 +20,10 @@ export default function NotFound() {
           </p>
         </div>
         <Link
-          href="/hospitals"
+          href="/"
           className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold transition"
         >
-          Return to Hospitals
+          Return to Dashboard
         </Link>
       </div>
     </div>
