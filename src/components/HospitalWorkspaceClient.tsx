@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { FUNDING_LABELS, FUNDING_OPTIONS } from "@/lib/constants";
 import type { PatientSummary } from "@/lib/patients-query";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { CustomSelect } from "@/components/CustomSelect";
 
 function computeReadiness(p: PatientSummary): {
   done: number;
@@ -211,7 +212,7 @@ export function HospitalWorkspaceClient({
 
         <div className="flex items-center gap-2.5">
           {/* Compact Segmented Status Filter Bar */}
-          <div className="flex flex-1 sm:flex-none items-center rounded-xl bg-white p-1 border border-slate-200 shadow-xs overflow-x-auto">
+          <div className="no-scrollbar flex flex-1 sm:flex-none items-center rounded-xl bg-white p-1 border border-slate-200 shadow-xs overflow-x-auto">
             <button
               type="button"
               onClick={() => {
@@ -307,32 +308,34 @@ export function HospitalWorkspaceClient({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <select
+        <div className="flex items-center gap-2 min-w-0">
+          <CustomSelect
             value={funding}
-            onChange={(e) => setFunding(e.target.value)}
-            className="flex-1 sm:flex-none px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-          >
-            <option value="">All Funding</option>
-            {FUNDING_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label} ({opt.arabic})
-              </option>
-            ))}
-          </select>
+            onChange={setFunding}
+            placeholder="All Funding"
+            className="flex-1 min-w-0 sm:w-52 sm:flex-none"
+            options={[
+              { value: "", label: "All Funding" },
+              ...FUNDING_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+                sublabel: opt.arabic,
+              })),
+            ]}
+          />
 
           {hasActiveFilters && (
             <button
               type="button"
               onClick={clearAllFilters}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" /> Reset
             </button>
           )}
 
-          {/* Card / Table Toggle */}
-          <div className="inline-flex rounded-xl border border-slate-200 p-0.5 bg-slate-50 shrink-0">
+          {/* Card / Table Toggle (Tablets & Desktops) */}
+          <div className="hidden sm:inline-flex rounded-xl border border-slate-200 p-0.5 bg-slate-50 shrink-0">
             <button
               type="button"
               onClick={() => setViewMode("cards")}
@@ -412,9 +415,9 @@ export function HospitalWorkspaceClient({
       ) : viewMode === "table" ? (
         /* Compact Ward Table View */
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
                 <th className="py-3 px-4">Patient / MRN</th>
                 <th className="py-3 px-4">Fracture</th>
                 <th className="py-3 px-4">Anesthesia</th>
@@ -492,7 +495,7 @@ export function HospitalWorkspaceClient({
                       <div className="inline-flex items-center gap-1.5">
                         <Link
                           href={`/hospitals/${hospitalId}/patients/${p.id}`}
-                          className="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#16325c] text-xs font-semibold transition"
+                          className="px-3 py-1.5 rounded-lg bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition"
                         >
                           Open
                         </Link>
@@ -629,7 +632,7 @@ export function HospitalWorkspaceClient({
                   <div className="flex items-center justify-end gap-2">
                     <Link
                       href={`/hospitals/${hospitalId}/patients/${p.id}`}
-                      className="px-3.5 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition shadow-2xs"
+                      className="flex-1 sm:flex-none text-center px-3.5 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition shadow-2xs"
                     >
                       Open Profile
                     </Link>

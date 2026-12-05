@@ -512,7 +512,7 @@ export function PatientFormClient({
         className="sticky top-16 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2 bg-[#f4f7fb]/90 backdrop-blur-md no-print"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {sectionLinks.map((sec) => (
               <a
                 key={sec.id}
