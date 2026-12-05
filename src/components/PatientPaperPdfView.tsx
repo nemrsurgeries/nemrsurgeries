@@ -1,0 +1,671 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ExternalLink,
+  FileText,
+  Film,
+  Image as ImageIcon,
+  Printer,
+} from "lucide-react";
+import type { AttachmentCategory } from "@/db/schema";
+import { FUNDING_OPTIONS } from "@/lib/constants";
+import type { PatientFormData } from "@/components/PatientFormClient";
+
+export interface PaperAttachmentItem {
+  id: string;
+  category: AttachmentCategory;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  previewUrl: string;
+  permanentUrl: string;
+}
+
+interface PatientPaperPdfViewProps {
+  hospitalId: string;
+  hospitalName: string;
+  hospitalLocation: string | null;
+  patient: PatientFormData;
+  attachments: PaperAttachmentItem[];
+}
+
+const CATEGORY_LABELS: Record<AttachmentCategory, string> = {
+  LAB: "Laboratory Results",
+  PRE_XRAY: "Pre-Reduction X-Ray",
+  POST_XRAY: "Post-Reduction X-Ray",
+  FOLLOWUP_XRAY: "New / Follow-up X-Ray",
+  CT_VIDEO: "CT Scan / Videos",
+  ECG: "ECG",
+  ECHO: "Echocardiography",
+};
+
+function Checkbox({
+  checked,
+  label,
+}: {
+  checked: boolean;
+  label: React.ReactNode;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-900">
+      <span
+        className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-[2px] border text-[10px] font-bold leading-none shrink-0 ${
+          checked
+            ? "bg-[#16325c] border-[#16325c] text-white"
+            : "bg-white border-slate-500 text-transparent"
+        }`}
+      >
+        ✓
+      </span>
+      <span>{label}</span>
+    </span>
+  );
+}
+
+function DottedField({
+  label,
+  value,
+  suffix,
+  className = "",
+}: {
+  label: string;
+  value?: string | null;
+  suffix?: string;
+  className?: string;
+}) {
+  return (
+    <div className={`flex items-baseline gap-1.5 text-[11px] ${className}`}>
+      <span className="font-bold text-slate-900 shrink-0">{label}</span>
+      <span className="flex-1 border-b border-dotted border-slate-400 px-1 pb-0.5 text-slate-900 font-medium min-h-[16px]">
+        {value?.trim() ? value : "\u00A0"}
+      </span>
+      {suffix && (
+        <span className="font-semibold text-slate-700 shrink-0">{suffix}</span>
+      )}
+    </div>
+  );
+}
+
+function InlineAttachmentLinks({
+  items,
+}: {
+  items: PaperAttachmentItem[];
+}) {
+  if (items.length === 0) {
+    return (
+      <span className="text-[10px] italic text-slate-400">
+        No files uploaded
+      </span>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap gap-1.5 mt-1">
+      {items.map((att, idx) => {
+        const isImage = att.mimeType.startsWith("image/");
+        const isVideo = att.mimeType.startsWith("video/");
+        return (
+          <a
+            key={att.id}
+            href={att.permanentUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-300 bg-sky-50/80 text-[#16325c] hover:bg-sky-100 text-[10px] font-semibold underline decoration-sky-400 underline-offset-2"
+          >
+            {isImage ? (
+              <ImageIcon className="w-2.5 h-2.5 shrink-0 text-sky-700" />
+            ) : isVideo ? (
+              <Film className="w-2.5 h-2.5 shrink-0 text-purple-700" />
+            ) : (
+              <FileText className="w-2.5 h-2.5 shrink-0 text-red-700" />
+            )}
+            <span className="max-w-[170px] truncate">
+              {att.fileName || `File ${idx + 1}`}
+            </span>
+            <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-70" />
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PatientPaperPdfView({
+  hospitalId,
+  hospitalName,
+  hospitalLocation,
+  patient,
+  attachments,
+}: PatientPaperPdfViewProps) {
+  const [includeMediaAppendix, setIncludeMediaAppendix] = useState(true);
+
+  const byCategory = (cat: AttachmentCategory) =>
+    attachments.filter((a) => a.category === cat);
+
+  const ageNumber = patient.age.trim() ? Number(patient.age) : null;
+  const echoMandatoryMissing =
+    ageNumber !== null &&
+    !Number.isNaN(ageNumber) &&
+    ageNumber > 60 &&
+    !patient.echoPerformed;
+
+  const exportedDate = new Date().toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+  return (
+    <div className="min-h-screen bg-slate-200/80 py-6 px-3 sm:px-6 print:bg-white print:p-0">
+      {/* Dedicated A4 Print CSS */}
+      <style jsx global>{`
+        @page {
+          size: A4 portrait;
+          margin: 10mm;
+        }
+        @media print {
+          html,
+          body {
+            background: #ffffff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .paper-sheet {
+            box-shadow: none !important;
+            border: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            max-width: none !important;
+            width: 100% !important;
+          }
+          .paper-section {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .paper-appendix {
+            break-before: page;
+            page-break-before: always;
+          }
+        }
+      `}</style>
+
+      {/* Top Action Bar (Hidden in PDF) */}
+      <div className="max-w-[210mm] mx-auto mb-4 bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/hospitals/${hospitalId}/patients/${patient.id}`}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16325c] hover:underline"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Profile
+          </Link>
+          <span className="text-slate-300">|</span>
+          <span className="text-xs text-slate-600 hidden sm:inline">
+            All attachments are embedded as{" "}
+            <strong className="text-[#16325c]">clickable PDF links</strong>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {attachments.length > 0 && (
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={includeMediaAppendix}
+                onChange={(e) => setIncludeMediaAppendix(e.target.checked)}
+                className="accent-[#16325c] w-3.5 h-3.5"
+              />
+              Include Visual Appendix ({attachments.length})
+            </label>
+          )}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
+          >
+            <Printer className="w-4 h-4" /> Save / Print Paper PDF
+          </button>
+        </div>
+      </div>
+
+      {/* A4 Paper Sheet (horizontally scrollable on narrow phones so A4 columns never squish) */}
+      <div className="overflow-x-auto pb-4 print:overflow-visible print:pb-0">
+      <article className="paper-sheet min-w-[680px] max-w-[210mm] min-h-[277mm] mx-auto bg-white shadow-xl border border-slate-300 rounded-md p-[10mm] sm:p-[12mm] print:min-w-0 print:rounded-none flex flex-col justify-between">
+        <div className="space-y-3">
+          {/* Official Navy Hospital Paper Banner */}
+          <header className="bg-[#16325c] text-white rounded-md px-5 py-3.5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h1 className="text-[17px] font-extrabold tracking-wide uppercase leading-tight">
+                  PREOPERATIVE PATIENT PREPARATION &amp; WORKFLOW FORM
+                </h1>
+                <p className="text-[10.5px] text-sky-200 mt-0.5">
+                  Department of Orthopedics • {hospitalName}
+                  {hospitalLocation ? ` (${hospitalLocation})` : ""} • Mandatory
+                  Pre-Op Assessment
+                </p>
+              </div>
+              {patient.mrnId && (
+                <div className="text-right shrink-0 bg-white/10 border border-white/20 rounded px-2.5 py-1">
+                  <div className="text-[8.5px] uppercase tracking-wider text-sky-200">
+                    MRN / ID
+                  </div>
+                  <div className="text-[11px] font-mono font-bold">
+                    {patient.mrnId}
+                  </div>
+                </div>
+              )}
+            </div>
+          </header>
+
+          {/* 1. PATIENT IDENTIFICATION & CLINICAL DEMOGRAPHICS */}
+          <section className="paper-section rounded-md border border-slate-300 px-3.5 py-2.5 space-y-2">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-wide text-[#16325c] border-b border-sky-600/60 pb-1">
+              1. Patient Identification &amp; Clinical Demographics
+            </h2>
+            <div className="grid grid-cols-12 gap-x-4 gap-y-2 pt-0.5">
+              <DottedField
+                label="Patient Name:"
+                value={patient.patientName}
+                className="col-span-6"
+              />
+              <DottedField
+                label="Age:"
+                value={patient.age}
+                suffix="Yrs"
+                className="col-span-2"
+              />
+              <DottedField
+                label="Phone No:"
+                value={patient.phoneNo}
+                className="col-span-4"
+              />
+
+              <div className="col-span-4 flex items-center gap-2.5 text-[11px]">
+                <span className="font-bold text-slate-900">
+                  Limb / Dominance:
+                </span>
+                <Checkbox
+                  checked={patient.limbDominance === "RIGHT"}
+                  label="Right"
+                />
+                <Checkbox
+                  checked={patient.limbDominance === "LEFT"}
+                  label="Left"
+                />
+              </div>
+              <DottedField
+                label="Date of Admission:"
+                value={patient.dateOfAdmission}
+                className="col-span-4"
+              />
+              <DottedField
+                label="MRN / ID:"
+                value={patient.mrnId}
+                className="col-span-4"
+              />
+            </div>
+          </section>
+
+          {/* 2. FRACTURE DETAILS & CLINICAL HISTORY */}
+          <section className="paper-section rounded-md border border-slate-300 px-3.5 py-2.5 space-y-2">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-wide text-[#16325c] border-b border-sky-600/60 pb-1">
+              2. Fracture Details &amp; Clinical History
+            </h2>
+            <div className="grid grid-cols-2 gap-4 pt-0.5">
+              <div className="space-y-2">
+                <div>
+                  <div className="text-[11px] font-bold text-slate-900 mb-1">
+                    Fracture Description &amp; Classification:
+                  </div>
+                  <div className="min-h-[38px] rounded border border-dashed border-slate-300 px-2 py-1 text-[11px] text-slate-900 whitespace-pre-wrap">
+                    {patient.fractureDescription || "—"}
+                  </div>
+                </div>
+                <DottedField
+                  label="Date of Fracture:"
+                  value={patient.dateOfFracture}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div>
+                  <div className="text-[11px] font-bold text-slate-900 mb-1">
+                    Relevant Medical History:
+                  </div>
+                  <div className="min-h-[28px] rounded border border-dashed border-slate-300 px-2 py-1 text-[11px] text-slate-900 whitespace-pre-wrap">
+                    {patient.relevantMedicalHistory || "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-bold text-slate-900 mb-1">
+                    Past Surgical History:
+                  </div>
+                  <div className="min-h-[28px] rounded border border-dashed border-slate-300 px-2 py-1 text-[11px] text-slate-900 whitespace-pre-wrap">
+                    {patient.pastSurgicalHistory || "—"}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. TRAUMA TRIAGE & COMORBIDITY SCREEN */}
+          <section className="paper-section rounded-md border border-slate-300 px-3.5 py-2.5 space-y-2">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-wide text-[#16325c] border-b border-sky-600/60 pb-1">
+              3. Trauma Triage &amp; Comorbidity Screen
+            </h2>
+            <div className="grid grid-cols-2 gap-4 pt-0.5">
+              <div className="space-y-1">
+                <div className="text-[11px] font-bold text-slate-900">
+                  Road Traffic Accident (RTA) Screen:
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <Checkbox
+                    checked={patient.rtaFastScanPerformed}
+                    label="FAST Scan Performed"
+                  />
+                  <Checkbox
+                    checked={patient.rtaSurgicallyFree}
+                    label="Surgically Free of Abd / Chest Trauma"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-[11px] font-bold text-slate-900">
+                  Diabetes Mellitus Status:
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Checkbox
+                    checked={patient.diabetesStatus === "NON_DIABETIC"}
+                    label="Non-Diabetic"
+                  />
+                  <Checkbox
+                    checked={patient.diabetesStatus === "DIABETIC"}
+                    label="Diabetic"
+                  />
+                  <DottedField
+                    label="HbA1c:"
+                    value={
+                      patient.diabetesStatus === "DIABETIC" ? patient.hba1c : ""
+                    }
+                    suffix="%"
+                    className="w-28"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 4. PREOPERATIVE INVESTIGATIONS & LABORATORY RESULTS */}
+          <section className="paper-section rounded-md border border-slate-300 px-3.5 py-2.5 space-y-2.5">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-wide text-[#16325c] border-b border-sky-600/60 pb-1">
+              4. Preoperative Investigations &amp; Laboratory Results
+            </h2>
+
+            {/* A. Laboratory Profile */}
+            <div className="space-y-1">
+              <div className="text-[11px] font-bold text-slate-900">
+                A. Laboratory Profile{" "}
+                <span className="font-normal text-slate-500">
+                  (CBC, PT/PTT, INR, Kidney, Liver, Blood Group — Click to view
+                  uploaded reports)
+                </span>
+              </div>
+              <InlineAttachmentLinks items={byCategory("LAB")} />
+            </div>
+
+            {/* B. Radiological & Imaging Profile */}
+            <div className="space-y-2 border-t border-slate-200 pt-2">
+              <div className="text-[11px] font-bold text-slate-900">
+                B. Radiological &amp; Imaging Profile{" "}
+                <span className="font-normal text-slate-500">
+                  (Click any link to open X-rays / CT videos)
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                <div>
+                  <Checkbox
+                    checked={patient.preReductionXrayReviewed}
+                    label="Pre-Reduction X-Ray Reviewed"
+                  />
+                  <InlineAttachmentLinks items={byCategory("PRE_XRAY")} />
+                </div>
+                <div>
+                  <Checkbox
+                    checked={patient.postReductionXrayReviewed}
+                    label="Post-Reduction X-Ray Reviewed"
+                  />
+                  <InlineAttachmentLinks items={byCategory("POST_XRAY")} />
+                </div>
+                <div>
+                  <Checkbox
+                    checked={patient.followupXrayReviewed}
+                    label="New / Follow-up X-Ray Reviewed"
+                  />
+                  <InlineAttachmentLinks items={byCategory("FOLLOWUP_XRAY")} />
+                </div>
+                <div>
+                  <Checkbox
+                    checked={patient.ctScanEvaluated}
+                    label="CT Scan Performed / Evaluated"
+                  />
+                  <InlineAttachmentLinks items={byCategory("CT_VIDEO")} />
+                </div>
+              </div>
+
+              {/* Virology */}
+              <div className="pt-1 flex flex-wrap items-center gap-3 text-[11px]">
+                <Checkbox
+                  checked={patient.virologyChecked}
+                  label={<strong>Virology Checked:</strong>}
+                />
+                {patient.virologyChecked ? (
+                  <span className="text-slate-900 font-medium">
+                    {patient.virologyOptions.length > 0
+                      ? patient.virologyOptions.join(", ")
+                      : "Checked (No specific markers selected)"}
+                    {patient.virologyOther
+                      ? ` — ${patient.virologyOther}`
+                      : ""}
+                  </span>
+                ) : (
+                  <span className="text-slate-400 italic">Not checked</span>
+                )}
+              </div>
+            </div>
+
+            {/* C. Cardiac & Special Workup */}
+            <div className="space-y-1.5 border-t border-slate-200 pt-2">
+              <div className="text-[11px] font-bold text-slate-900">
+                C. Cardiac &amp; Special Workup
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Checkbox
+                    checked={patient.ecgStatus !== "NOT_DONE"}
+                    label={
+                      <>
+                        ECG Performed &amp; Evaluated{" "}
+                        <strong className="text-[#16325c]">
+                          (
+                          {patient.ecgStatus === "NORMAL"
+                            ? "Normal"
+                            : patient.ecgStatus === "ABNORMAL"
+                            ? "Abnormal"
+                            : "Not Done"}
+                          )
+                        </strong>
+                      </>
+                    }
+                  />
+                  <InlineAttachmentLinks items={byCategory("ECG")} />
+                </div>
+
+                <div>
+                  <Checkbox
+                    checked={patient.echoPerformed}
+                    label="Echocardiography (Mandatory if Age > 60 yrs)"
+                  />
+                  {echoMandatoryMissing && (
+                    <div className="text-[10px] font-bold text-red-700 mt-0.5">
+                      ⚠ Required: Patient age is over 60 years
+                    </div>
+                  )}
+                  <InlineAttachmentLinks items={byCategory("ECHO")} />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 5. ANESTHESIA FITNESS & ADMINISTRATIVE LOGISTICS */}
+          <section className="paper-section rounded-md border border-slate-300 px-3.5 py-2.5 space-y-2">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-wide text-[#16325c] border-b border-sky-600/60 pb-1">
+              5. Anesthesia Fitness &amp; Administrative Logistics
+            </h2>
+            <div className="grid grid-cols-2 gap-4 pt-0.5">
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-slate-900">
+                  Anesthetic Clearance:
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <Checkbox
+                    checked={patient.anestheticClearance === "APPROVED"}
+                    label="Approved (Fit)"
+                  />
+                  <Checkbox
+                    checked={patient.anestheticClearance === "PENDING_NOT_FIT"}
+                    label="Pending / Not Fit"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-slate-900">
+                  Funding / Financial Status:
+                </div>
+                <div className="grid grid-cols-1 gap-1">
+                  {FUNDING_OPTIONS.map((opt) => (
+                    <Checkbox
+                      key={opt.value}
+                      checked={patient.fundingStatus === opt.value}
+                      label={
+                        <span>
+                          {opt.label}{" "}
+                          <span className="text-slate-600">({opt.arabic})</span>
+                        </span>
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 6. CASE SUMMARY */}
+          <section className="paper-section rounded-md border border-slate-300 px-3.5 py-2.5 space-y-1.5">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-wide text-[#16325c] border-b border-sky-600/60 pb-1">
+              6. Case Summary &amp; Surgical Plan
+            </h2>
+            <div className="min-h-[60px] rounded border border-dashed border-slate-300 px-2.5 py-2 text-[11px] text-slate-900 whitespace-pre-wrap leading-relaxed">
+              {patient.caseSummary || "—"}
+            </div>
+            <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1">
+              <span>
+                Prepared by: <strong>{patient.createdByName || "—"}</strong>
+                {patient.updatedByName
+                  ? ` • Updated by: ${patient.updatedByName}`
+                  : ""}
+              </span>
+              <span className="font-mono">Exported: {exportedDate}</span>
+            </div>
+          </section>
+        </div>
+
+        {/* Paper Footer */}
+        <footer className="mt-4 pt-2 border-t border-slate-300 flex items-center justify-between text-[9.5px] text-slate-500">
+          <span>
+            Preoperative Patient Preparation &amp; Surgical Workflow Form |
+            Confidential
+          </span>
+          <span>
+            {hospitalName} • Digital PDF with Clickable Clinical Media
+          </span>
+        </footer>
+
+        {/* Optional Page 2: Clickable Visual Clinical Media Appendix */}
+        {includeMediaAppendix && attachments.length > 0 && (
+          <div className="paper-appendix pt-6 mt-6 border-t-2 border-dashed border-slate-300 print:border-none print:pt-0 print:mt-0 space-y-3">
+            <div className="bg-[#16325c] text-white rounded-md px-4 py-2.5 flex items-center justify-between">
+              <div>
+                <h2 className="text-[13px] font-extrabold uppercase tracking-wide">
+                  Clinical Media &amp; Attachments Appendix
+                </h2>
+                <p className="text-[10px] text-sky-200">
+                  Patient: {patient.patientName}
+                  {patient.mrnId ? ` (MRN: ${patient.mrnId})` : ""} • Click any
+                  image, PDF, or video to open full resolution
+                </p>
+              </div>
+              <span className="text-[10px] font-mono bg-white/15 px-2 py-0.5 rounded">
+                {attachments.length} Files
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {attachments.map((att) => {
+                const isImage = att.mimeType.startsWith("image/");
+                const isVideo = att.mimeType.startsWith("video/");
+                return (
+                  <a
+                    key={att.id}
+                    href={att.permanentUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="paper-section block rounded-md border border-slate-300 overflow-hidden bg-white hover:border-[#16325c] transition"
+                  >
+                    {isImage ? (
+                      <div className="h-36 w-full bg-slate-950 flex items-center justify-center overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={att.previewUrl}
+                          alt={att.fileName}
+                          className="max-h-36 w-full object-contain"
+                        />
+                      </div>
+                    ) : isVideo ? (
+                      <div className="h-28 w-full bg-slate-900 text-white flex flex-col items-center justify-center gap-1.5 px-2 text-center">
+                        <Film className="w-7 h-7 text-sky-300" />
+                        <span className="text-[10.5px] font-semibold">
+                          Click to Play Video
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="h-28 w-full bg-slate-50 text-[#16325c] flex flex-col items-center justify-center gap-1.5 px-2 text-center">
+                        <FileText className="w-7 h-7 text-red-600" />
+                        <span className="text-[10.5px] font-semibold">
+                          Click to Open PDF / Document
+                        </span>
+                      </div>
+                    )}
+                    <div className="px-2.5 py-1.5 border-t border-slate-200 bg-slate-50/70">
+                      <div className="text-[9.5px] font-bold uppercase tracking-wide text-[#16325c]">
+                        {CATEGORY_LABELS[att.category]}
+                      </div>
+                      <div className="text-[10.5px] font-medium text-slate-800 truncate underline decoration-sky-400">
+                        {att.fileName}
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </article>
+      </div>
+    </div>
+  );
+}

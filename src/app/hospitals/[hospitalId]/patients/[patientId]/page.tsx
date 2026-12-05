@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { hospitals, patientAttachments, patients, users } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
@@ -21,67 +21,75 @@ export default async function PatientDetailPage(props: {
   if (!access.allowed) redirect("/hospitals");
 
   const db = getDb();
-  const [hospital] = await db
-    .select()
-    .from(hospitals)
-    .where(eq(hospitals.id, hospitalId))
-    .limit(1);
+  const [hospitalRows, patientRows, rawAttachments] = await Promise.all([
+    db.select().from(hospitals).where(eq(hospitals.id, hospitalId)).limit(1),
+    db
+      .select()
+      .from(patients)
+      .where(
+        and(
+          eq(patients.id, patientId),
+          eq(patients.hospitalId, hospitalId),
+          isNull(patients.deletedAt)
+        )
+      )
+      .limit(1),
+    db
+      .select()
+      .from(patientAttachments)
+      .where(
+        and(
+          eq(patientAttachments.patientId, patientId),
+          eq(patientAttachments.hospitalId, hospitalId)
+        )
+      )
+      .orderBy(desc(patientAttachments.createdAt)),
+  ]);
+
+  const hospital = hospitalRows[0];
   if (!hospital) notFound();
 
-  const [patient] = await db
-    .select()
-    .from(patients)
-    .where(
-      and(
-        eq(patients.id, patientId),
-        eq(patients.hospitalId, hospitalId),
-        isNull(patients.deletedAt)
-      )
-    )
-    .limit(1);
+  const patient = patientRows[0];
   if (!patient) notFound();
 
-  const [creator] = patient.createdBy
-    ? await db
-        .select({ fullName: users.fullName })
-        .from(users)
-        .where(eq(users.id, patient.createdBy))
-        .limit(1)
-    : [];
-
-  const [updater] = patient.updatedBy
-    ? await db
-        .select({ fullName: users.fullName })
-        .from(users)
-        .where(eq(users.id, patient.updatedBy))
-        .limit(1)
-    : [];
-
-  const rawAttachments = await db
-    .select()
-    .from(patientAttachments)
-    .where(
-      and(
-        eq(patientAttachments.patientId, patientId),
-        eq(patientAttachments.hospitalId, hospitalId)
+  const userIds = Array.from(
+    new Set(
+      [patient.createdBy, patient.updatedBy].filter((id): id is string =>
+        Boolean(id)
       )
     )
-    .orderBy(desc(patientAttachments.createdAt));
-
-  const attachments = await Promise.all(
-    rawAttachments.map(async (att) => ({
-      id: att.id,
-      category: att.category,
-      fileName: att.fileName,
-      mimeType: att.mimeType,
-      sizeBytes: att.sizeBytes,
-      url: await createPresignedDownloadUrl(
-        att.fileKey,
-        att.storageProvider,
-        att.mimeType
-      ),
-    }))
   );
+
+  const [userRows, attachments] = await Promise.all([
+    userIds.length > 0
+      ? db
+          .select({ id: users.id, fullName: users.fullName })
+          .from(users)
+          .where(inArray(users.id, userIds))
+      : Promise.resolve([]),
+    Promise.all(
+      rawAttachments.map(async (att) => ({
+        id: att.id,
+        category: att.category,
+        fileName: att.fileName,
+        mimeType: att.mimeType,
+        sizeBytes: att.sizeBytes,
+        url: await createPresignedDownloadUrl(
+          att.fileKey,
+          att.storageProvider,
+          att.mimeType
+        ),
+      }))
+    ),
+  ]);
+
+  const userNameMap = new Map(userRows.map((u) => [u.id, u.fullName]));
+  const creatorName = patient.createdBy
+    ? userNameMap.get(patient.createdBy) ?? "Unknown"
+    : "Unknown";
+  const updaterName = patient.updatedBy
+    ? userNameMap.get(patient.updatedBy) ?? "Unknown"
+    : "Unknown";
 
   const initialData: PatientFormData = {
     id: patient.id,
@@ -111,8 +119,8 @@ export default async function PatientDetailPage(props: {
     anestheticClearance: patient.anestheticClearance ?? "",
     fundingStatus: patient.fundingStatus ?? "",
     caseSummary: patient.caseSummary ?? "",
-    createdByName: creator?.fullName ?? "Unknown",
-    updatedByName: updater?.fullName ?? "Unknown",
+    createdByName: creatorName,
+    updatedByName: updaterName,
     updatedAt: patient.updatedAt.toISOString(),
   };
 

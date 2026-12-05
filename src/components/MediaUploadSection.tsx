@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import {
   FileText,
@@ -14,7 +15,15 @@ import type { AttachmentCategory } from "@/db/schema";
 import { toast } from "sonner";
 import { ATTACHMENT_CATEGORY_META } from "@/lib/constants";
 import { compressClinicalImage } from "@/lib/image-compress";
-import { ClinicalImageViewer } from "@/components/ClinicalImageViewer";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+
+const ClinicalImageViewer = dynamic(
+  () =>
+    import("@/components/ClinicalImageViewer").then(
+      (mod) => mod.ClinicalImageViewer
+    ),
+  { ssr: false }
+);
 
 export interface AttachmentItem {
   id: string;
@@ -106,21 +115,20 @@ export function MediaUploadSection({
   const [savingsNote, setSavingsNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AttachmentItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const meta = ATTACHMENT_CATEGORY_META[category];
   const imageAttachments = attachments.filter((a) =>
     a.mimeType.startsWith("image/")
   );
 
-  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const selected = Array.from(e.target.files || []);
-    e.target.value = "";
-    if (selected.length === 0) return;
+  async function processFiles(selected: File[]) {
+    if (selected.length === 0 || uploading) return;
 
     setError(null);
     setSavingsNote(null);
-
-    // Compress clinical images in browser before queuing or uploading
     setUploading(true);
     setUploadStatus("Optimizing images...");
     setProgress(0);
@@ -145,7 +153,6 @@ export function MediaUploadSection({
       );
     }
 
-    // If creating a new patient (not yet saved), queue optimized files to upload right after save
     if (!patientId) {
       onAddPendingFiles(category, processedFiles);
       setUploading(false);
@@ -206,23 +213,80 @@ export function MediaUploadSection({
     }
   }
 
-  async function handleDelete(att: AttachmentItem) {
-    if (!patientId) return;
-    if (!confirm(`Remove "${att.fileName}"?`)) return;
-    const res = await fetch(
-      `/api/hospitals/${hospitalId}/patients/${patientId}/attachments?attachmentId=${encodeURIComponent(att.id)}`,
-      { method: "DELETE" }
-    );
-    if (res.ok) {
-      onDeleted(att.id);
-      toast.success(`Removed "${att.fileName}"`);
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(e.target.files || []);
+    e.target.value = "";
+    await processFiles(selected);
+  }
+
+  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDragging(false);
+    const dropped = Array.from(e.dataTransfer.files || []);
+    if (dropped.length > 0) {
+      void processFiles(dropped);
+    }
+  }
+
+  function handlePaste(e: React.ClipboardEvent<HTMLDivElement>) {
+    const pasted = Array.from(e.clipboardData.files || []);
+    if (pasted.length > 0) {
+      e.preventDefault();
+      void processFiles(pasted);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!patientId || !deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(
+        `/api/hospitals/${hospitalId}/patients/${patientId}/attachments?attachmentId=${encodeURIComponent(deleteTarget.id)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        onDeleted(deleteTarget.id);
+        toast.success(`Removed "${deleteTarget.fileName}"`);
+        setDeleteTarget(null);
+      } else {
+        toast.error("Failed to remove attachment.");
+      }
+    } finally {
+      setDeleting(false);
     }
   }
 
   return (
-    <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={handleDrop}
+      onPaste={handlePaste}
+      tabIndex={0}
+      className={`mt-2.5 rounded-xl border p-3 space-y-3 transition focus:outline-none focus:ring-2 focus:ring-[#16325c]/30 ${
+        isDragging
+          ? "border-[#16325c] bg-sky-50/70 border-dashed"
+          : "border-slate-200 bg-slate-50/70"
+      }`}
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <p className="text-xs text-slate-600">{meta.helper}</p>
+        <p className="text-xs text-slate-600">
+          {isDragging ? (
+            <span className="font-semibold text-[#16325c]">
+              Drop files here to optimize &amp; upload...
+            </span>
+          ) : (
+            <>
+              {meta.helper}{" "}
+              <span className="text-slate-400 hidden sm:inline">
+                (Drag &amp; drop or paste supported)
+              </span>
+            </>
+          )}
+        </p>
         <div>
           <input
             ref={inputRef}
@@ -256,7 +320,7 @@ export function MediaUploadSection({
         <div className="space-y-1.5 bg-white border border-sky-200 rounded-lg p-2.5">
           <div className="flex items-center justify-between text-xs text-[#16325c] font-medium">
             <span className="truncate">{uploadStatus}</span>
-            <span>{progress}%</span>
+            <span className="font-mono">{progress}%</span>
           </div>
           <div className="w-full h-1.5 bg-sky-100 rounded-full overflow-hidden">
             <div
@@ -294,7 +358,7 @@ export function MediaUploadSection({
                 <span className="max-w-[180px] truncate font-medium">
                   {file.name}
                 </span>
-                <span className="text-[11px] text-amber-700">
+                <span className="text-[11px] font-mono text-amber-700">
                   ({formatBytes(file.size)})
                 </span>
                 <button
@@ -319,7 +383,7 @@ export function MediaUploadSection({
             return (
               <div
                 key={att.id}
-                className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col"
+                className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col hover:border-sky-300 transition"
               >
                 {isImage ? (
                   <button
@@ -337,7 +401,9 @@ export function MediaUploadSection({
                     <img
                       src={att.url}
                       alt={att.fileName}
-                      className="w-full h-full object-cover hover:scale-105 transition"
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover hover:scale-105 transition duration-200"
                     />
                   </button>
                 ) : isVideo ? (
@@ -379,14 +445,14 @@ export function MediaUploadSection({
                       >
                         {att.fileName}
                       </a>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] font-mono text-slate-400">
                         {formatBytes(att.sizeBytes)}
                       </span>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleDelete(att)}
+                    onClick={() => setDeleteTarget(att)}
                     className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
                     title="Delete file"
                   >
@@ -399,7 +465,7 @@ export function MediaUploadSection({
         </div>
       )}
 
-      {/* Orthopedic PACS-style Image Viewer */}
+      {/* Lazy-loaded Orthopedic PACS-style Image Viewer */}
       {viewerIndex !== null && imageAttachments.length > 0 && (
         <ClinicalImageViewer
           images={imageAttachments.map((img) => ({
@@ -411,6 +477,20 @@ export function MediaUploadSection({
           onClose={() => setViewerIndex(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Remove clinical attachment?"
+        description={
+          deleteTarget
+            ? `Are you sure you want to permanently remove "${deleteTarget.fileName}"?`
+            : ""
+        }
+        confirmLabel="Remove File"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

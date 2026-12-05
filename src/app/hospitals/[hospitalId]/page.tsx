@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { hospitals } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
+import { listHospitalPatients } from "@/lib/patients-query";
 import { AppHeader } from "@/components/AppHeader";
 import { HospitalWorkspaceClient } from "@/components/HospitalWorkspaceClient";
 
@@ -17,12 +18,12 @@ export default async function HospitalDetailPage(props: {
   if (!access.allowed) redirect("/hospitals");
 
   const db = getDb();
-  const [hospital] = await db
-    .select()
-    .from(hospitals)
-    .where(eq(hospitals.id, hospitalId))
-    .limit(1);
+  const [hospitalRows, initialPatients] = await Promise.all([
+    db.select().from(hospitals).where(eq(hospitals.id, hospitalId)).limit(1),
+    listHospitalPatients(hospitalId),
+  ]);
 
+  const hospital = hospitalRows[0];
   if (!hospital) notFound();
 
   return (
@@ -37,6 +38,7 @@ export default async function HospitalDetailPage(props: {
           hospitalId={hospital.id}
           hospitalName={hospital.name}
           hospitalLocation={hospital.location}
+          initialPatients={initialPatients}
         />
       </main>
     </div>

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  CheckCircle2,
   Loader2,
   Printer,
   Save,
@@ -21,6 +22,7 @@ import type {
   LimbDominance,
 } from "@/db/schema";
 import { FUNDING_OPTIONS, VIROLOGY_OPTIONS } from "@/lib/constants";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   MediaUploadSection,
   type AttachmentItem,
@@ -126,6 +128,80 @@ export function PatientFormClient({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const savedSnapshotRef = useRef<string>(JSON.stringify(initialData ?? EMPTY_FORM));
+  const isDirty = useMemo(
+    () => JSON.stringify(form) !== savedSnapshotRef.current,
+    [form]
+  );
+
+  // Warn before leaving tab with unsaved changes
+  useEffect(() => {
+    if (!isDirty) return;
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
+
+  // Keyboard shortcut: Ctrl+S / Cmd+S to save
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!saving) {
+          formRef.current?.requestSubmit();
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [saving]);
+
+  const sectionLinks = useMemo(
+    () => [
+      {
+        id: "sec-demographics",
+        label: "1. Demographics",
+        done: Boolean(form.patientName.trim()),
+      },
+      {
+        id: "sec-fracture",
+        label: "2. Fracture",
+        done: Boolean(form.fractureDescription.trim()),
+      },
+      {
+        id: "sec-triage",
+        label: "3. Trauma & DM",
+        done: Boolean(form.diabetesStatus),
+      },
+      {
+        id: "sec-labs",
+        label: "4. Labs & Imaging",
+        done:
+          form.preReductionXrayReviewed &&
+          form.virologyChecked &&
+          form.ecgStatus !== "NOT_DONE",
+      },
+      {
+        id: "sec-anesthesia",
+        label: "5. Anesthesia",
+        done:
+          form.anestheticClearance === "APPROVED" && Boolean(form.fundingStatus),
+      },
+      {
+        id: "sec-summary",
+        label: "6. Summary",
+        done: Boolean(form.caseSummary.trim()),
+      },
+    ],
+    [form]
+  );
 
   const ageNumber = form.age.trim() ? Number(form.age) : null;
   const echoMandatory = ageNumber !== null && !Number.isNaN(ageNumber) && ageNumber > 60;
@@ -165,60 +241,71 @@ export function PatientFormClient({
 
   async function uploadQueuedFiles(patientId: string): Promise<string[]> {
     const failures: string[] = [];
+    const queue: Array<{ category: AttachmentCategory; file: File }> = [];
     const categories = Object.keys(pendingByCategory) as AttachmentCategory[];
     for (const category of categories) {
       for (const file of pendingByCategory[category]) {
-        try {
-          const initRes = await fetch(
-            `/api/hospitals/${hospitalId}/patients/${patientId}/attachments`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                category,
-                fileName: file.name,
-                mimeType: file.type || "application/octet-stream",
-                sizeBytes: file.size,
-              }),
-            }
-          );
-          if (!initRes.ok) {
-            failures.push(file.name);
-            continue;
-          }
-          const initData = await initRes.json();
-          let uploadRes: Response;
-          if (
-            initData.uploadType === "cloudinary_form" &&
-            initData.formFields
-          ) {
-            const fd = new FormData();
-            for (const [k, v] of Object.entries(
-              initData.formFields as Record<string, string>
-            )) {
-              fd.append(k, v);
-            }
-            fd.append("file", file);
-            uploadRes = await fetch(initData.uploadUrl, {
-              method: "POST",
-              body: fd,
-            });
-          } else {
-            uploadRes = await fetch(initData.uploadUrl, {
-              method: "PUT",
-              headers: {
-                "Content-Type": file.type || "application/octet-stream",
-              },
-              body: file,
-            });
-          }
-          if (!uploadRes.ok) {
-            failures.push(file.name);
-          }
-        } catch {
-          failures.push(file.name);
-        }
+        queue.push({ category, file });
       }
+    }
+
+    const CONCURRENCY = 3;
+    for (let i = 0; i < queue.length; i += CONCURRENCY) {
+      const batch = queue.slice(i, i + CONCURRENCY);
+      await Promise.all(
+        batch.map(async ({ category, file }) => {
+          try {
+            const initRes = await fetch(
+              `/api/hospitals/${hospitalId}/patients/${patientId}/attachments`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  category,
+                  fileName: file.name,
+                  mimeType: file.type || "application/octet-stream",
+                  sizeBytes: file.size,
+                }),
+              }
+            );
+            if (!initRes.ok) {
+              failures.push(file.name);
+              return;
+            }
+            const initData = await initRes.json();
+            let uploadRes: Response;
+            if (
+              initData.uploadType === "cloudinary_form" &&
+              initData.formFields
+            ) {
+              const fd = new FormData();
+              for (const [k, v] of Object.entries(
+                initData.formFields as Record<string, string>
+              )) {
+                fd.append(k, v);
+              }
+              fd.append("file", file);
+              uploadRes = await fetch(initData.uploadUrl, {
+                method: "POST",
+                body: fd,
+              });
+            } else {
+              uploadRes = await fetch(initData.uploadUrl, {
+                method: "PUT",
+                headers: {
+                  "Content-Type": file.type || "application/octet-stream",
+                },
+                body: file,
+              });
+            }
+            if (!uploadRes.ok) {
+              failures.push(file.name);
+            }
+          } catch {
+            failures.push(file.name);
+          }
+        })
+      );
     }
     return failures;
   }
@@ -277,6 +364,7 @@ export function PatientFormClient({
         );
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to save changes");
+        savedSnapshotRef.current = JSON.stringify(form);
         setSavedNotice("Patient profile updated successfully.");
         toast.success("Patient profile updated");
         router.refresh();
@@ -298,6 +386,7 @@ export function PatientFormClient({
         } else {
           toast.success("Patient profile created");
         }
+        savedSnapshotRef.current = JSON.stringify(form);
         router.push(`/hospitals/${hospitalId}/patients/${newId}`);
         router.refresh();
       }
@@ -310,16 +399,24 @@ export function PatientFormClient({
     }
   }
 
-  async function handleDelete() {
+  async function confirmDelete() {
     if (!form.id) return;
-    if (!confirm(`Delete patient profile "${form.patientName}"?`)) return;
-    const res = await fetch(
-      `/api/hospitals/${hospitalId}/patients/${form.id}`,
-      { method: "DELETE" }
-    );
-    if (res.ok) {
-      router.push(`/hospitals/${hospitalId}`);
-      router.refresh();
+    setDeleting(true);
+    try {
+      const res = await fetch(
+        `/api/hospitals/${hospitalId}/patients/${form.id}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        toast.success(`Deleted "${form.patientName}"`);
+        router.push(`/hospitals/${hospitalId}`);
+        router.refresh();
+      } else {
+        toast.error("Failed to delete patient profile.");
+      }
+    } finally {
+      setDeleting(false);
+      setDeleteDialogOpen(false);
     }
   }
 
@@ -342,7 +439,7 @@ export function PatientFormClient({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 pb-16">
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-6 pb-24">
       {/* Top Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -365,21 +462,21 @@ export function PatientFormClient({
           )}
         </div>
 
-        <div className="flex items-center gap-2 no-print">
+        <div className="flex flex-wrap items-center gap-2 no-print">
           {isEdit && (
             <>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold cursor-pointer"
-                title="Print or Save as PDF"
+              <Link
+                href={`/hospitals/${hospitalId}/patients/${form.id}/print`}
+                target="_blank"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition"
+                title="Open Official A4 Paper Form PDF with Clickable Media Links"
               >
-                <Printer className="w-4 h-4" /> Print / PDF
-              </button>
+                <Printer className="w-4 h-4" /> Paper PDF
+              </Link>
               <button
                 type="button"
-                onClick={handleDelete}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-sm font-semibold cursor-pointer"
+                onClick={() => setDeleteDialogOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-semibold cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" /> Delete
               </button>
@@ -388,7 +485,7 @@ export function PatientFormClient({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-xs transition disabled:opacity-60 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-xs transition disabled:opacity-60 cursor-pointer"
           >
             {saving ? (
               <>
@@ -415,8 +512,34 @@ export function PatientFormClient({
         </div>
       )}
 
+      {/* Sticky Section Jump-Nav */}
+      <nav
+        aria-label="Form sections"
+        className="sticky top-16 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-[#f4f7fb]/90 backdrop-blur-md border-y border-slate-200/80 no-print"
+      >
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {sectionLinks.map((sec) => (
+            <a
+              key={sec.id}
+              href={`#${sec.id}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-white border border-slate-200 text-slate-700 hover:border-[#16325c] hover:text-[#16325c] transition shrink-0 shadow-2xs"
+            >
+              {sec.done ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              ) : (
+                <span className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />
+              )}
+              {sec.label}
+            </a>
+          ))}
+        </div>
+      </nav>
+
       {/* SECTION 1: PATIENT IDENTIFICATION & CLINICAL DEMOGRAPHICS */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <section
+        id="sec-demographics"
+        className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+      >
         <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3">
           <h2 className="text-sm font-bold uppercase tracking-wide text-[#16325c]">
             1. Patient Identification & Clinical Demographics
@@ -520,7 +643,10 @@ export function PatientFormClient({
       </section>
 
       {/* SECTION 2: FRACTURE DETAILS & CLINICAL HISTORY */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <section
+        id="sec-fracture"
+        className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+      >
         <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3">
           <h2 className="text-sm font-bold uppercase tracking-wide text-[#16325c]">
             2. Fracture Details & Clinical History
@@ -581,7 +707,10 @@ export function PatientFormClient({
       </section>
 
       {/* SECTION 3: TRAUMA TRIAGE & COMORBIDITY SCREEN */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <section
+        id="sec-triage"
+        className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+      >
         <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3">
           <h2 className="text-sm font-bold uppercase tracking-wide text-[#16325c]">
             3. Trauma Triage & Comorbidity Screen
@@ -660,7 +789,10 @@ export function PatientFormClient({
       </section>
 
       {/* SECTION 4: PREOPERATIVE INVESTIGATIONS & LABORATORY RESULTS */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <section
+        id="sec-labs"
+        className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+      >
         <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3">
           <h2 className="text-sm font-bold uppercase tracking-wide text-[#16325c]">
             4. Preoperative Investigations & Laboratory Results
@@ -859,7 +991,10 @@ export function PatientFormClient({
       </section>
 
       {/* SECTION 5: ANESTHESIA FITNESS & ADMINISTRATIVE LOGISTICS */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <section
+        id="sec-anesthesia"
+        className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+      >
         <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3">
           <h2 className="text-sm font-bold uppercase tracking-wide text-[#16325c]">
             5. Anesthesia Fitness & Administrative Logistics
@@ -943,7 +1078,10 @@ export function PatientFormClient({
       </section>
 
       {/* SECTION 7: CASE SUMMARY */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <section
+        id="sec-summary"
+        className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+      >
         <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3">
           <h2 className="text-sm font-bold uppercase tracking-wide text-[#16325c]">
             Case Summary
@@ -960,25 +1098,65 @@ export function PatientFormClient({
         </div>
       </section>
 
-      {/* Sticky Bottom Save Bar for Mobile */}
-      <div className="flex justify-end no-print">
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-sm transition disabled:opacity-60 cursor-pointer"
-        >
-          {saving ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" /> Saving...
-            </>
-          ) : (
-            <>
-              <Save className="w-4 h-4" />
-              {isEdit ? "Save Patient Profile" : "Create Patient Profile"}
-            </>
-          )}
-        </button>
+      {/* Sticky Bottom Action Bar */}
+      <div className="fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg no-print">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs">
+            {isDirty ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
+                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                Unsaved changes
+              </span>
+            ) : (
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-slate-500">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                All changes saved
+              </span>
+            )}
+            <span className="hidden md:inline text-slate-400">
+              Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] text-slate-600">Ctrl+S</kbd> to save
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isEdit && form.id && (
+              <Link
+                href={`/hospitals/${hospitalId}/patients/${form.id}/print`}
+                target="_blank"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+              >
+                <Printer className="w-3.5 h-3.5" /> Paper PDF
+              </Link>
+            )}
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-sm transition disabled:opacity-60 cursor-pointer"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  {isEdit ? "Save Profile" : "Create Profile"}
+                </>
+              )}
+            </button>
+          </div>
+        </div>
       </div>
+
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        title="Delete patient profile?"
+        description={`This will remove "${form.patientName || "this patient"}" from the active hospital workspace. This action is recorded in the audit log.`}
+        confirmLabel="Delete Profile"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteDialogOpen(false)}
+      />
     </form>
   );
 }

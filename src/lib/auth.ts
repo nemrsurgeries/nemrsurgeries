@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { and, eq, gt } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -72,7 +73,7 @@ export async function revokeAllUserSessions(userId: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.userId, userId));
 }
 
-export async function getCurrentUser(): Promise<AuthUser | null> {
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const cookieStore = await cookies();
   const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!rawToken) return null;
@@ -97,7 +98,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   const user = rows[0];
   if (!user || !user.isActive) return null;
   return user;
-}
+});
 
 export async function getUserHospitals(user: AuthUser): Promise<UserHospitalAccess[]> {
   const db = getDb();

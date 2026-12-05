@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { patientAttachments, patients, users } from "@/db/schema";
+import { patients } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
+import { listHospitalPatients } from "@/lib/patients-query";
 import { patientPayloadSchema } from "@/lib/validators";
 
 export async function GET(
@@ -23,63 +23,18 @@ export async function GET(
   const q = url.searchParams.get("q")?.trim() || "";
   const clearance = url.searchParams.get("clearance") || "";
   const funding = url.searchParams.get("funding") || "";
+  const limitParam = url.searchParams.get("limit");
+  const offsetParam = url.searchParams.get("offset");
 
-  const db = getDb();
-  const conditions = [
-    eq(patients.hospitalId, hospitalId),
-    isNull(patients.deletedAt),
-  ];
-
-  if (q) {
-    conditions.push(
-      or(
-        ilike(patients.patientName, `%${q}%`),
-        ilike(patients.mrnId, `%${q}%`),
-        ilike(patients.phoneNo, `%${q}%`),
-        ilike(patients.fractureDescription, `%${q}%`)
-      )!
-    );
-  }
-  if (clearance === "APPROVED" || clearance === "PENDING_NOT_FIT") {
-    conditions.push(eq(patients.anestheticClearance, clearance));
-  }
-  if (
-    funding === "NAFAKET_EL_DAWLA" ||
-    funding === "INSURANCE_VOUCHER" ||
-    funding === "PRIVATE_PAID" ||
-    funding === "PRIVATE_PENDING"
-  ) {
-    conditions.push(eq(patients.fundingStatus, funding));
-  }
-
-  const rows = await db
-    .select({
-      patient: patients,
-      createdByName: users.fullName,
-    })
-    .from(patients)
-    .leftJoin(users, eq(patients.createdBy, users.id))
-    .where(and(...conditions))
-    .orderBy(desc(patients.updatedAt));
-
-  const counts = await db
-    .select({
-      patientId: patientAttachments.patientId,
-      count: sql<number>`count(*)::int`,
-    })
-    .from(patientAttachments)
-    .where(eq(patientAttachments.hospitalId, hospitalId))
-    .groupBy(patientAttachments.patientId);
-
-  const countMap = new Map(counts.map((c) => [c.patientId, c.count]));
-
-  return NextResponse.json({
-    patients: rows.map((r) => ({
-      ...r.patient,
-      createdByName: r.createdByName ?? "Unknown",
-      attachmentCount: countMap.get(r.patient.id) ?? 0,
-    })),
+  const list = await listHospitalPatients(hospitalId, {
+    q,
+    clearance,
+    funding,
+    limit: limitParam ? Number(limitParam) || 200 : 200,
+    offset: offsetParam ? Number(offsetParam) || 0 : 0,
   });
+
+  return NextResponse.json({ patients: list });
 }
 
 export async function POST(

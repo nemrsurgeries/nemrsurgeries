@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, LogOut, ShieldCheck, Stethoscope } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 interface AppHeaderProps {
   user: {
@@ -76,6 +77,8 @@ export function AppHeader({
             <Building2 className="w-4 h-4 text-sky-200" />
             <span className="hidden sm:inline">Hospitals</span>
           </Link>
+
+          <ThemeToggle />
 
           <div className="hidden lg:flex flex-col items-end leading-tight pl-2 border-l border-white/20">
             <span className="text-xs font-semibold">{user.fullName}</span>

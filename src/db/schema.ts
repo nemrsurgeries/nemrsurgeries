@@ -142,6 +142,11 @@ export const patients = pgTable(
   (table) => [
     index("patients_hospital_id_idx").on(table.hospitalId),
     index("patients_deleted_at_idx").on(table.deletedAt),
+    index("patients_hospital_active_updated_idx").on(
+      table.hospitalId,
+      table.deletedAt,
+      table.updatedAt
+    ),
   ]
 );
 

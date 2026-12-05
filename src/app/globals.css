@@ -1,19 +1,215 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 :root {
   --background: #f4f7fb;
   --foreground: #0f172a;
 }
 
+.dark {
+  --background: #0b1120;
+  --foreground: #f1f5f9;
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* =========================================================
+   Medical-Grade Dark Mode Surface & Contrast System
+   (Excludes .paper-sheet so A4 Paper PDF always stays white)
+   ========================================================= */
+.dark .bg-slate-50:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-\[\#f4f7fb\]:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-\[\#f4f7fb\]\/90:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: #0b1120 !important;
+}
+
+.dark .bg-white:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-white\/95:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: #111a2e !important;
+}
+
+.dark .bg-slate-50\/70:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-slate-50\/80:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-slate-100:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: #17233a !important;
+}
+
+.dark .bg-slate-200:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-slate-200\/80:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: #1e2d4a !important;
+}
+
+.dark .bg-sky-50:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-sky-50\/70:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: rgba(14, 165, 233, 0.14) !important;
+}
+
+.dark .bg-\[\#16325c\]\/5:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: rgba(56, 189, 248, 0.08) !important;
+}
+
+.dark .bg-emerald-50:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-emerald-50\/70:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+.dark .bg-amber-50:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-amber-50\/70:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+
+.dark .bg-red-50:not(.paper-sheet):not(.paper-sheet *),
+.dark .bg-red-50\/80:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: rgba(239, 68, 68, 0.15) !important;
+}
+
+.dark .bg-purple-50:not(.paper-sheet):not(.paper-sheet *) {
+  background-color: rgba(168, 85, 247, 0.15) !important;
+}
+
+/* Borders */
+.dark .border-slate-100:not(.paper-sheet):not(.paper-sheet *),
+.dark .border-slate-200:not(.paper-sheet):not(.paper-sheet *),
+.dark .border-slate-200\/80:not(.paper-sheet):not(.paper-sheet *) {
+  border-color: #1f2e4a !important;
+}
+
+.dark .border-slate-300:not(.paper-sheet):not(.paper-sheet *) {
+  border-color: #2d4063 !important;
+}
+
+.dark .border-emerald-200:not(.paper-sheet):not(.paper-sheet *) {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+.dark .border-amber-200:not(.paper-sheet):not(.paper-sheet *) {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+
+.dark .border-red-200:not(.paper-sheet):not(.paper-sheet *),
+.dark .border-red-100:not(.paper-sheet):not(.paper-sheet *) {
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+
+.dark .border-purple-200:not(.paper-sheet):not(.paper-sheet *) {
+  border-color: rgba(168, 85, 247, 0.35) !important;
+}
+
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1f2e4a !important;
+}
+
+/* Typography */
+.dark .text-slate-900:not(.paper-sheet):not(.paper-sheet *),
+.dark .text-slate-800:not(.paper-sheet):not(.paper-sheet *) {
+  color: #f1f5f9 !important;
+}
+
+.dark .text-slate-700:not(.paper-sheet):not(.paper-sheet *) {
+  color: #cbd5e1 !important;
+}
+
+.dark .text-slate-600:not(.paper-sheet):not(.paper-sheet *),
+.dark .text-slate-500:not(.paper-sheet):not(.paper-sheet *) {
+  color: #94a3b8 !important;
+}
+
+.dark .text-\[\#16325c\]:not(.paper-sheet):not(.paper-sheet *) {
+  color: #7dd3fc !important;
+}
+
+.dark .text-sky-800:not(.paper-sheet):not(.paper-sheet *) {
+  color: #7dd3fc !important;
+}
+
+.dark .text-emerald-700:not(.paper-sheet):not(.paper-sheet *),
+.dark .text-emerald-800:not(.paper-sheet):not(.paper-sheet *) {
+  color: #6ee7b7 !important;
+}
+
+.dark .text-amber-700:not(.paper-sheet):not(.paper-sheet *),
+.dark .text-amber-800:not(.paper-sheet):not(.paper-sheet *),
+.dark .text-amber-900:not(.paper-sheet):not(.paper-sheet *) {
+  color: #fcd34d !important;
+}
+
+.dark .text-red-600:not(.paper-sheet):not(.paper-sheet *),
+.dark .text-red-700:not(.paper-sheet):not(.paper-sheet *) {
+  color: #fca5a5 !important;
+}
+
+.dark .text-purple-800:not(.paper-sheet):not(.paper-sheet *) {
+  color: #d8b4fe !important;
+}
+
+/* Form Controls in Dark Mode */
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.paper-sheet *),
+.dark select:not(.paper-sheet *),
+.dark textarea:not(.paper-sheet *) {
+  background-color: #0d1629 !important;
+  color: #f1f5f9 !important;
+  border-color: #2d4063 !important;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* Keep Header rich deep navy in Dark Mode */
+.dark header.bg-\[\#16325c\] {
+  background-color: #0f2342 !important;
+  border-bottom: 1px solid #1f355c;
+}
+
+/* Login gradient in Dark Mode */
+.dark .from-slate-100 {
+  --tw-gradient-from: #070c18 !important;
+  --tw-gradient-via: #0f1b33 !important;
+  --tw-gradient-to: #0b1120 !important;
+}
+
+/* Hover states in Dark Mode */
+.dark .hover\:bg-slate-50:hover:not(.paper-sheet *),
+.dark .hover\:bg-slate-100:hover:not(.paper-sheet *) {
+  background-color: #1c2a44 !important;
+}
+
+.dark .hover\:bg-sky-50\/40:hover:not(.paper-sheet *),
+.dark .hover\:bg-sky-100:hover:not(.paper-sheet *) {
+  background-color: rgba(56, 189, 248, 0.2) !important;
+}
+
+.dark .hover\:bg-red-50:hover:not(.paper-sheet *) {
+  background-color: rgba(239, 68, 68, 0.2) !important;
+}
+
+/* Ensure A4 Paper Sheet ALWAYS renders in light clinical paper colors */
+.paper-sheet {
+  color-scheme: light;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
 }
 
 @media print {
+  html,
   body {
     background: #ffffff !important;
+    color: #0f172a !important;
   }
   header,
   .no-print {
