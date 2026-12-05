@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { hospitals } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
 import { AppHeader } from "@/components/AppHeader";
-import { PatientFormClient } from "@/components/PatientFormClient";
+import { QuickAddPatientClient } from "@/components/QuickAddPatientClient";
 
 export default async function NewPatientPage(props: {
   params: Promise<{ hospitalId: string }>;
@@ -33,7 +33,7 @@ export default async function NewPatientPage(props: {
         currentRole={access.role ?? undefined}
       />
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        <PatientFormClient
+        <QuickAddPatientClient
           hospitalId={hospital.id}
           hospitalName={hospital.name}
         />

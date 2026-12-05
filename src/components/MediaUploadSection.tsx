@@ -1,12 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   FileText,
   Film,
   Image as ImageIcon,
   Loader2,
+  Paperclip,
   Trash2,
   Upload,
   X,
@@ -39,11 +40,21 @@ interface MediaUploadSectionProps {
   patientId?: string;
   hospitalId: string;
   attachments: AttachmentItem[];
-  pendingFiles: File[];
-  onAddPendingFiles: (category: AttachmentCategory, files: File[]) => void;
-  onRemovePendingFile: (category: AttachmentCategory, index: number) => void;
+  pendingFiles?: File[];
+  onAddPendingFiles?: (category: AttachmentCategory, files: File[]) => void;
+  onRemovePendingFile?: (category: AttachmentCategory, index: number) => void;
   onUploaded: (attachment: AttachmentItem) => void;
   onDeleted: (attachmentId: string) => void;
+  /**
+   * "block" (default): standalone drop zone with helper text.
+   * "row": one checklist line with a title, an optional status control and
+   * a compact Attach button; files show underneath. The whole row accepts
+   * drag & drop and paste.
+   */
+  variant?: "block" | "row";
+  title?: ReactNode;
+  hint?: ReactNode;
+  control?: ReactNode;
 }
 
 function formatBytes(bytes: number): string {
@@ -102,12 +113,17 @@ export function MediaUploadSection({
   patientId,
   hospitalId,
   attachments,
-  pendingFiles,
+  pendingFiles = [],
   onAddPendingFiles,
   onRemovePendingFile,
   onUploaded,
   onDeleted,
+  variant = "block",
+  title,
+  hint,
+  control,
 }: MediaUploadSectionProps) {
+  const isRow = variant === "row";
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
@@ -154,7 +170,7 @@ export function MediaUploadSection({
     }
 
     if (!patientId) {
-      onAddPendingFiles(category, processedFiles);
+      onAddPendingFiles?.(category, processedFiles);
       setUploading(false);
       setUploadStatus(null);
       return;
@@ -256,6 +272,17 @@ export function MediaUploadSection({
     }
   }
 
+  const fileInput = (
+    <input
+      ref={inputRef}
+      type="file"
+      multiple
+      accept={meta.accept}
+      onChange={handleFileSelect}
+      className="hidden"
+    />
+  );
+
   return (
     <div
       onDragOver={(e) => {
@@ -266,54 +293,85 @@ export function MediaUploadSection({
       onDrop={handleDrop}
       onPaste={handlePaste}
       tabIndex={0}
-      className={`mt-2.5 rounded-xl border p-3 space-y-3 transition focus:outline-none focus:ring-2 focus:ring-[#16325c]/30 ${
-        isDragging
-          ? "border-[#16325c] bg-sky-50/70 border-dashed"
-          : "border-slate-200 bg-slate-50/70"
-      }`}
+      className={
+        isRow
+          ? `px-4 py-3 space-y-2.5 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#16325c]/30 ${
+              isDragging ? "bg-sky-50/70" : ""
+            }`
+          : `mt-2.5 rounded-xl border p-3 space-y-3 transition focus:outline-none focus:ring-2 focus:ring-[#16325c]/30 ${
+              isDragging
+                ? "border-[#16325c] bg-sky-50/70 border-dashed"
+                : "border-slate-200 bg-slate-50/70"
+            }`
+      }
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <p className="text-xs text-slate-600">
-          {isDragging ? (
-            <span className="font-semibold text-[#16325c]">
-              Drop files here to optimize &amp; upload...
-            </span>
-          ) : (
-            <>
-              {meta.helper}{" "}
-              <span className="text-slate-400 hidden sm:inline">
-                (Drag &amp; drop or paste supported)
+      {isRow ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-slate-800">{title}</div>
+            {hint && <div className="text-xs text-slate-500 mt-0.5">{hint}</div>}
+            {isDragging && (
+              <div className="text-xs font-semibold text-[#16325c] mt-0.5">
+                Drop files here to upload...
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {control}
+            {fileInput}
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => inputRef.current?.click()}
+              title={`Attach files (${meta.label})`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:border-[#16325c] hover:text-[#16325c] text-xs font-semibold text-slate-700 transition cursor-pointer disabled:opacity-60"
+            >
+              {uploading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Paperclip className="w-3.5 h-3.5" />
+              )}
+              {attachments.length > 0 ? `${attachments.length} · Add` : "Attach"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-xs text-slate-600">
+            {isDragging ? (
+              <span className="font-semibold text-[#16325c]">
+                Drop files here to optimize &amp; upload...
               </span>
-            </>
-          )}
-        </p>
-        <div>
-          <input
-            ref={inputRef}
-            type="file"
-            multiple
-            accept={meta.accept}
-            onChange={handleFileSelect}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-[#16325c] hover:text-[#16325c] text-xs font-semibold text-slate-700 transition cursor-pointer disabled:opacity-60"
-          >
-            {uploading ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Working...
-              </>
             ) : (
               <>
-                <Upload className="w-3.5 h-3.5" /> Add Files
+                {meta.helper}{" "}
+                <span className="text-slate-400 hidden sm:inline">
+                  (Drag &amp; drop or paste supported)
+                </span>
               </>
             )}
-          </button>
+          </p>
+          <div>
+            {fileInput}
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => inputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-[#16325c] hover:text-[#16325c] text-xs font-semibold text-slate-700 transition cursor-pointer disabled:opacity-60"
+            >
+              {uploading ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Working...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-3.5 h-3.5" /> Add Files
+                </>
+              )}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Live Upload Progress Bar */}
       {uploading && uploadStatus && (
@@ -363,7 +421,7 @@ export function MediaUploadSection({
                 </span>
                 <button
                   type="button"
-                  onClick={() => onRemovePendingFile(category, idx)}
+                  onClick={() => onRemovePendingFile?.(category, idx)}
                   className="hover:text-red-600 cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -376,7 +434,13 @@ export function MediaUploadSection({
 
       {/* Uploaded attachments */}
       {attachments.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div
+          className={
+            isRow
+              ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"
+              : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"
+          }
+        >
           {attachments.map((att) => {
             const isImage = att.mimeType.startsWith("image/");
             const isVideo = att.mimeType.startsWith("video/");
@@ -394,7 +458,7 @@ export function MediaUploadSection({
                       );
                       setViewerIndex(idx >= 0 ? idx : 0);
                     }}
-                    className="h-36 w-full bg-slate-100 overflow-hidden cursor-zoom-in"
+                    className={`${isRow ? "h-24" : "h-36"} w-full bg-slate-100 overflow-hidden cursor-zoom-in`}
                     title="Open in Orthopedic X-Ray Viewer (Zoom / Pan / Contrast)"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -407,12 +471,12 @@ export function MediaUploadSection({
                     />
                   </button>
                 ) : isVideo ? (
-                  <div className="h-36 w-full bg-black flex items-center justify-center">
+                  <div className={`${isRow ? "h-24" : "h-36"} w-full bg-black flex items-center justify-center`}>
                     <video
                       src={att.url}
                       controls
                       preload="metadata"
-                      className="max-h-36 w-full"
+                      className={`${isRow ? "max-h-24" : "max-h-36"} w-full`}
                     />
                   </div>
                 ) : (
@@ -420,7 +484,7 @@ export function MediaUploadSection({
                     href={att.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="h-24 w-full bg-slate-50 flex flex-col items-center justify-center gap-1 text-[#16325c] hover:bg-sky-50 transition"
+                    className={`${isRow ? "h-20" : "h-24"} w-full bg-slate-50 flex flex-col items-center justify-center gap-1 text-[#16325c] hover:bg-sky-50 transition`}
                   >
                     <FileText className="w-7 h-7" />
                     <span className="text-xs font-semibold">Open PDF / File</span>

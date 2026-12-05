@@ -29,10 +29,13 @@ import {
 } from "@/lib/constants";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import {
   MediaUploadSection,
   type AttachmentItem,
 } from "@/components/MediaUploadSection";
+import { PatientSummaryHeader } from "@/components/PatientSummaryHeader";
+import { computeReadiness, isEchoRequired } from "@/lib/readiness";
 
 export interface PatientFormData {
   id?: string;
@@ -75,47 +78,6 @@ export interface PatientFormData {
   updatedAt?: string;
 }
 
-const EMPTY_FORM: PatientFormData = {
-  patientName: "",
-  age: "",
-  phoneNo: "",
-  limbDominance: "",
-  dateOfAdmission: "",
-  mrnId: "",
-  doctorRole: "",
-  doctorRoleOther: "",
-  fractureDescription: "",
-  dateOfFracture: "",
-  relevantMedicalHistory: "",
-  pastSurgicalHistory: "",
-  rtaFastScanPerformed: false,
-  rtaSurgicallyFree: false,
-  diabetesStatus: "",
-  hba1c: "",
-  preReductionXrayReviewed: false,
-  postReductionXrayReviewed: false,
-  followupXrayReviewed: false,
-  ctScanEvaluated: false,
-  virologyChecked: false,
-  virologyOptions: [],
-  virologyOther: "",
-  ecgStatus: "NOT_DONE",
-  echoPerformed: false,
-  anestheticClearance: "",
-  fundingStatus: "",
-  caseSummary: "",
-};
-
-const EMPTY_PENDING: Record<AttachmentCategory, File[]> = {
-  LAB: [],
-  PRE_XRAY: [],
-  POST_XRAY: [],
-  FOLLOWUP_XRAY: [],
-  CT_VIDEO: [],
-  ECG: [],
-  ECHO: [],
-};
-
 export function PatientFormClient({
   hospitalId,
   hospitalName,
@@ -124,16 +86,13 @@ export function PatientFormClient({
 }: {
   hospitalId: string;
   hospitalName: string;
-  initialData?: PatientFormData;
+  initialData: PatientFormData;
   initialAttachments?: AttachmentItem[];
 }) {
   const router = useRouter();
-  const isEdit = Boolean(initialData?.id);
-  const [form, setForm] = useState<PatientFormData>(initialData ?? EMPTY_FORM);
+  const [form, setForm] = useState<PatientFormData>(initialData);
   const [attachments, setAttachments] =
     useState<AttachmentItem[]>(initialAttachments);
-  const [pendingByCategory, setPendingByCategory] =
-    useState<Record<AttachmentCategory, File[]>>(EMPTY_PENDING);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,7 +101,7 @@ export function PatientFormClient({
   const [deleting, setDeleting] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
-  const savedSnapshotRef = useRef<string>(JSON.stringify(initialData ?? EMPTY_FORM));
+  const savedSnapshotRef = useRef<string>(JSON.stringify(initialData));
   const isDirty = useMemo(
     () => JSON.stringify(form) !== savedSnapshotRef.current,
     [form]
@@ -173,6 +132,31 @@ export function PatientFormClient({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [saving]);
 
+  const ageNumber = form.age.trim() ? Number(form.age) : null;
+  const echoMandatory = isEchoRequired(ageNumber);
+
+  const readiness = useMemo(
+    () =>
+      computeReadiness({
+        age: ageNumber !== null && !Number.isNaN(ageNumber) ? ageNumber : null,
+        preReductionXrayReviewed: form.preReductionXrayReviewed,
+        virologyChecked: form.virologyChecked,
+        ecgStatus: form.ecgStatus,
+        echoPerformed: form.echoPerformed,
+        anestheticClearance: form.anestheticClearance,
+        fundingStatus: form.fundingStatus,
+      }),
+    [
+      ageNumber,
+      form.preReductionXrayReviewed,
+      form.virologyChecked,
+      form.ecgStatus,
+      form.echoPerformed,
+      form.anestheticClearance,
+      form.fundingStatus,
+    ]
+  );
+
   const sectionLinks = useMemo(
     () => [
       {
@@ -193,28 +177,25 @@ export function PatientFormClient({
       {
         id: "sec-labs",
         label: "4. Labs & Imaging",
-        done:
-          form.preReductionXrayReviewed &&
-          form.virologyChecked &&
-          form.ecgStatus !== "NOT_DONE",
+        done: readiness.items
+          .filter((i) => i.section === "sec-labs")
+          .every((i) => i.done),
       },
       {
         id: "sec-anesthesia",
         label: "5. Anesthesia",
-        done:
-          form.anestheticClearance === "APPROVED" && Boolean(form.fundingStatus),
+        done: readiness.items
+          .filter((i) => i.section === "sec-anesthesia")
+          .every((i) => i.done),
       },
       {
         id: "sec-summary",
-        label: "6. Summary",
+        label: "6. Case Summary",
         done: Boolean(form.caseSummary.trim()),
       },
     ],
-    [form]
+    [form, readiness]
   );
-
-  const ageNumber = form.age.trim() ? Number(form.age) : null;
-  const echoMandatory = ageNumber !== null && !Number.isNaN(ageNumber) && ageNumber > 60;
 
   function setField<K extends keyof PatientFormData>(
     key: K,
@@ -233,91 +214,6 @@ export function PatientFormClient({
           : [...prev.virologyOptions, opt],
       };
     });
-  }
-
-  function addPendingFiles(category: AttachmentCategory, files: File[]) {
-    setPendingByCategory((prev) => ({
-      ...prev,
-      [category]: [...prev[category], ...files],
-    }));
-  }
-
-  function removePendingFile(category: AttachmentCategory, index: number) {
-    setPendingByCategory((prev) => ({
-      ...prev,
-      [category]: prev[category].filter((_, i) => i !== index),
-    }));
-  }
-
-  async function uploadQueuedFiles(patientId: string): Promise<string[]> {
-    const failures: string[] = [];
-    const queue: Array<{ category: AttachmentCategory; file: File }> = [];
-    const categories = Object.keys(pendingByCategory) as AttachmentCategory[];
-    for (const category of categories) {
-      for (const file of pendingByCategory[category]) {
-        queue.push({ category, file });
-      }
-    }
-
-    const CONCURRENCY = 3;
-    for (let i = 0; i < queue.length; i += CONCURRENCY) {
-      const batch = queue.slice(i, i + CONCURRENCY);
-      await Promise.all(
-        batch.map(async ({ category, file }) => {
-          try {
-            const initRes = await fetch(
-              `/api/hospitals/${hospitalId}/patients/${patientId}/attachments`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  category,
-                  fileName: file.name,
-                  mimeType: file.type || "application/octet-stream",
-                  sizeBytes: file.size,
-                }),
-              }
-            );
-            if (!initRes.ok) {
-              failures.push(file.name);
-              return;
-            }
-            const initData = await initRes.json();
-            let uploadRes: Response;
-            if (
-              initData.uploadType === "cloudinary_form" &&
-              initData.formFields
-            ) {
-              const fd = new FormData();
-              for (const [k, v] of Object.entries(
-                initData.formFields as Record<string, string>
-              )) {
-                fd.append(k, v);
-              }
-              fd.append("file", file);
-              uploadRes = await fetch(initData.uploadUrl, {
-                method: "POST",
-                body: fd,
-              });
-            } else {
-              uploadRes = await fetch(initData.uploadUrl, {
-                method: "PUT",
-                headers: {
-                  "Content-Type": file.type || "application/octet-stream",
-                },
-                body: file,
-              });
-            }
-            if (!uploadRes.ok) {
-              failures.push(file.name);
-            }
-          } catch {
-            failures.push(file.name);
-          }
-        })
-      );
-    }
-    return failures;
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -376,43 +272,20 @@ export function PatientFormClient({
         caseSummary: form.caseSummary || null,
       };
 
-      if (isEdit && form.id) {
-        const res = await fetch(
-          `/api/hospitals/${hospitalId}/patients/${form.id}`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          }
-        );
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Failed to save changes");
-        savedSnapshotRef.current = JSON.stringify(form);
-        setSavedNotice("Patient profile updated successfully.");
-        toast.success("Patient profile updated");
-        router.refresh();
-      } else {
-        const res = await fetch(`/api/hospitals/${hospitalId}/patients`, {
-          method: "POST",
+      const res = await fetch(
+        `/api/hospitals/${hospitalId}/patients/${form.id}`,
+        {
+          method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Failed to create patient");
-
-        const newId = data.patient.id as string;
-        const failedFiles = await uploadQueuedFiles(newId);
-        if (failedFiles.length > 0) {
-          toast.warning(
-            `Patient created, but ${failedFiles.length} file(s) need re-upload`
-          );
-        } else {
-          toast.success("Patient profile created");
         }
-        savedSnapshotRef.current = JSON.stringify(form);
-        router.push(`/hospitals/${hospitalId}/patients/${newId}`);
-        router.refresh();
-      }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save changes");
+      savedSnapshotRef.current = JSON.stringify(form);
+      setSavedNotice("Patient profile updated successfully.");
+      toast.success("Patient profile updated");
+      router.refresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Save failed";
       setError(msg);
@@ -443,30 +316,80 @@ export function PatientFormClient({
     }
   }
 
-  function hasFilesFor(category: AttachmentCategory) {
-    return (
-      attachments.some((a) => a.category === category) ||
-      pendingByCategory[category].length > 0
-    );
+  const AUTO_MARK_ON_UPLOAD: Partial<
+    Record<AttachmentCategory, { field: keyof PatientFormData; label: string }>
+  > = {
+    PRE_XRAY: { field: "preReductionXrayReviewed", label: "Pre-reduction X-ray" },
+    POST_XRAY: { field: "postReductionXrayReviewed", label: "Post-reduction X-ray" },
+    FOLLOWUP_XRAY: { field: "followupXrayReviewed", label: "Follow-up X-ray" },
+    CT_VIDEO: { field: "ctScanEvaluated", label: "CT scan" },
+    ECHO: { field: "echoPerformed", label: "Echo" },
+  };
+
+  function handleUploaded(att: AttachmentItem) {
+    setAttachments((prev) => [att, ...prev]);
+    const mark = AUTO_MARK_ON_UPLOAD[att.category];
+    if (mark && form[mark.field] !== true) {
+      setForm((prev) => ({ ...prev, [mark.field]: true }));
+      toast.info(`${mark.label} marked as done. Save to keep it.`);
+    }
   }
 
-  function renderAttachmentsFor(category: AttachmentCategory) {
+  function renderChecklistRow(
+    category: AttachmentCategory,
+    title: React.ReactNode,
+    opts: { hint?: React.ReactNode; control?: React.ReactNode } = {}
+  ) {
     return (
       <MediaUploadSection
+        variant="row"
+        title={title}
+        hint={opts.hint}
+        control={opts.control}
         category={category}
         patientId={form.id}
         hospitalId={hospitalId}
         attachments={attachments.filter((a) => a.category === category)}
-        pendingFiles={pendingByCategory[category]}
-        onAddPendingFiles={addPendingFiles}
-        onRemovePendingFile={removePendingFile}
-        onUploaded={(att) => setAttachments((prev) => [att, ...prev])}
+        onUploaded={handleUploaded}
         onDeleted={(id) =>
           setAttachments((prev) => prev.filter((a) => a.id !== id))
         }
       />
     );
   }
+
+  const reviewedOptions = [
+    { value: "no" as const, label: "Not reviewed" },
+    { value: "yes" as const, label: "Reviewed", tone: "good" as const },
+  ];
+
+  function yesNoControl(
+    field:
+      | "preReductionXrayReviewed"
+      | "postReductionXrayReviewed"
+      | "followupXrayReviewed"
+      | "ctScanEvaluated"
+      | "echoPerformed"
+      | "virologyChecked",
+    ariaLabel: string,
+    options: { value: "no" | "yes"; label: string; tone?: "good" }[] = reviewedOptions
+  ) {
+    return (
+      <SegmentedControl
+        ariaLabel={ariaLabel}
+        value={form[field] ? "yes" : "no"}
+        onChange={(v) => setField(field, v === "yes")}
+        options={options}
+      />
+    );
+  }
+
+  const showEchoRow =
+    echoMandatory ||
+    ageNumber === null ||
+    Number.isNaN(ageNumber) ||
+    form.echoPerformed ||
+    attachments.some((a) => a.category === "ECHO");
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="space-y-6 pb-24">
@@ -481,15 +404,15 @@ export function PatientFormClient({
           </Link>
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-              {isEdit ? form.patientName : "New Patient"}
+              {form.patientName}
             </h1>
-            {isEdit && form.mrnId && (
+            {form.mrnId && (
               <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
                 MRN: {form.mrnId}
               </span>
             )}
           </div>
-          {isEdit && form.createdByName && (
+          {form.createdByName && (
             <p className="text-xs text-slate-500 mt-0.5">
               Created by {form.createdByName}
               {form.updatedByName ? ` • Updated by ${form.updatedByName}` : ""}
@@ -497,8 +420,7 @@ export function PatientFormClient({
           )}
         </div>
 
-        {isEdit && (
-          <div className="flex flex-wrap items-center gap-2 no-print">
+        <div className="flex flex-wrap items-center gap-2 no-print">
             <Link
               href={`/hospitals/${hospitalId}/patients/${form.id}/print`}
               target="_blank"
@@ -514,8 +436,7 @@ export function PatientFormClient({
             >
               <Trash2 className="w-4 h-4" /> Delete
             </button>
-          </div>
-        )}
+        </div>
       </div>
 
       {error && (
@@ -528,6 +449,20 @@ export function PatientFormClient({
           {savedNotice}
         </div>
       )}
+
+      <PatientSummaryHeader
+          readiness={readiness}
+          isDirty={isDirty}
+          age={ageNumber !== null && !Number.isNaN(ageNumber) ? ageNumber : null}
+          limbDominance={form.limbDominance}
+          dateOfAdmission={form.dateOfAdmission}
+          dateOfFracture={form.dateOfFracture}
+          diabetesStatus={form.diabetesStatus}
+          hba1c={form.hba1c}
+          virologyChecked={form.virologyChecked}
+          virologyOptions={form.virologyOptions}
+          virologyOther={form.virologyOther}
+        />
 
       {/* Clean Sticky Section Jump-Nav */}
       <nav
@@ -849,200 +784,116 @@ export function PatientFormClient({
           </h2>
         </div>
 
-        <div className="p-5 space-y-6">
-          {/* 4A. Laboratory Profile */}
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              A. Laboratory Profile (Upload Images or PDFs)
-            </h3>
-            {renderAttachmentsFor("LAB")}
+        <div className="divide-y divide-slate-100">
+          <div className="px-4 py-2 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            Imaging
           </div>
+          {renderChecklistRow("PRE_XRAY", "Pre-reduction X-ray", {
+            control: yesNoControl("preReductionXrayReviewed", "Pre-reduction X-ray"),
+          })}
+          {renderChecklistRow("POST_XRAY", "Post-reduction X-ray", {
+            control: yesNoControl("postReductionXrayReviewed", "Post-reduction X-ray"),
+          })}
+          {renderChecklistRow("FOLLOWUP_XRAY", "New / follow-up X-ray", {
+            hint: "Images or videos",
+            control: yesNoControl("followupXrayReviewed", "Follow-up X-ray"),
+          })}
+          {renderChecklistRow("CT_VIDEO", "CT scan", {
+            hint: "Videos, images or report",
+            control: yesNoControl("ctScanEvaluated", "CT scan", [
+              { value: "no", label: "Not done" },
+              { value: "yes", label: "Evaluated", tone: "good" },
+            ]),
+          })}
 
-          <hr className="border-slate-200" />
-
-          {/* 4B. Radiological & Imaging Profile + Virology */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-bold text-slate-900">
-              B. Radiological & Imaging Profile
-            </h3>
-
-            {/* Pre-Reduction X-Ray */}
-            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
-              <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.preReductionXrayReviewed}
-                  onChange={(e) =>
-                    setField("preReductionXrayReviewed", e.target.checked)
-                  }
-                  className="w-4 h-4 accent-[#16325c]"
-                />
-                Pre-Reduction X-Ray Reviewed
-              </label>
-              {(form.preReductionXrayReviewed || hasFilesFor("PRE_XRAY")) &&
-                renderAttachmentsFor("PRE_XRAY")}
-            </div>
-
-            {/* Post-Reduction X-Ray */}
-            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
-              <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.postReductionXrayReviewed}
-                  onChange={(e) =>
-                    setField("postReductionXrayReviewed", e.target.checked)
-                  }
-                  className="w-4 h-4 accent-[#16325c]"
-                />
-                Post-Reduction X-Ray Reviewed
-              </label>
-              {(form.postReductionXrayReviewed || hasFilesFor("POST_XRAY")) &&
-                renderAttachmentsFor("POST_XRAY")}
-            </div>
-
-            {/* New / Follow-up X-Ray */}
-            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
-              <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.followupXrayReviewed}
-                  onChange={(e) =>
-                    setField("followupXrayReviewed", e.target.checked)
-                  }
-                  className="w-4 h-4 accent-[#16325c]"
-                />
-                New / Follow-up X-Ray Reviewed (Images / Videos)
-              </label>
-              {(form.followupXrayReviewed || hasFilesFor("FOLLOWUP_XRAY")) &&
-                renderAttachmentsFor("FOLLOWUP_XRAY")}
-            </div>
-
-            {/* CT Scan */}
-            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
-              <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.ctScanEvaluated}
-                  onChange={(e) => setField("ctScanEvaluated", e.target.checked)}
-                  className="w-4 h-4 accent-[#16325c]"
-                />
-                CT Scan Performed / Evaluated (Videos)
-              </label>
-              {(form.ctScanEvaluated || hasFilesFor("CT_VIDEO")) &&
-                renderAttachmentsFor("CT_VIDEO")}
-            </div>
-
-            {/* Virology */}
-            <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-3">
-              <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.virologyChecked}
-                  onChange={(e) => setField("virologyChecked", e.target.checked)}
-                  className="w-4 h-4 accent-[#16325c]"
-                />
-                Virology Screening
-              </label>
-
-              {form.virologyChecked && (
-                <div className="pl-6 space-y-3">
-                  <div className="flex flex-wrap gap-3">
-                    {VIROLOGY_OPTIONS.map((opt) => (
-                      <label
-                        key={opt}
-                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition ${
-                          form.virologyOptions.includes(opt)
-                            ? "border-purple-400 bg-purple-50 text-purple-900"
-                            : "border-slate-300 bg-white text-slate-700"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={form.virologyOptions.includes(opt)}
-                          onChange={() => toggleVirologyOption(opt)}
-                          className="accent-purple-700"
-                        />
-                        {opt}
-                      </label>
-                    ))}
-                  </div>
-                  {form.virologyOptions.includes("Others") && (
-                    <input
-                      type="text"
-                      value={form.virologyOther}
-                      onChange={(e) => setField("virologyOther", e.target.value)}
-                      placeholder="Specify other virology finding..."
-                      className="w-full max-w-md px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
-                    />
-                  )}
-                </div>
-              )}
-            </div>
+          <div className="px-4 py-2 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            Labs &amp; virology
           </div>
+          {renderChecklistRow("LAB", "Lab results", {
+            hint: "CBC, INR, LFT, RFT, PT/PTT, blood group (images or PDFs)",
+          })}
 
-          <hr className="border-slate-200" />
-
-          {/* 4C. Cardiac & Special Workup */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-bold text-slate-900">
-              C. Cardiac & Special Workup
-            </h3>
-
-            {/* ECG */}
-            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
-              <div className="flex flex-wrap items-center gap-4">
-                <span className="text-sm font-semibold text-slate-800">
-                  ECG Performed & Evaluated:
-                </span>
-                {(
-                  [
-                    { value: "NOT_DONE", label: "Not Done" },
-                    { value: "NORMAL", label: "Normal" },
-                    { value: "ABNORMAL", label: "Abnormal" },
-                  ] as const
-                ).map((opt) => (
-                  <label
-                    key={opt.value}
-                    className="inline-flex items-center gap-1.5 text-sm text-slate-700 cursor-pointer"
-                  >
-                    <input
-                      type="radio"
-                      name="ecgStatus"
-                      checked={form.ecgStatus === opt.value}
-                      onChange={() => setField("ecgStatus", opt.value)}
-                      className="accent-[#16325c]"
-                    />
-                    {opt.label}
-                  </label>
-                ))}
+          <div className="px-4 py-3 space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="text-sm font-semibold text-slate-800">
+                Virology screening
               </div>
-              {(form.ecgStatus !== "NOT_DONE" || hasFilesFor("ECG")) &&
-                renderAttachmentsFor("ECG")}
+              {yesNoControl("virologyChecked", "Virology screening", [
+                { value: "no", label: "Not done" },
+                { value: "yes", label: "Screened", tone: "good" },
+              ])}
             </div>
-
-            {/* Echocardiography */}
-            <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/40">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <label className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 cursor-pointer">
+            {form.virologyChecked && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-slate-500">
+                  Markers:
+                </span>
+                {VIROLOGY_OPTIONS.map((opt) => {
+                  const on = form.virologyOptions.includes(opt);
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleVirologyOption(opt)}
+                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                        on
+                          ? "border-purple-200 bg-purple-50 text-purple-800"
+                          : "border-slate-300 text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+                {form.virologyOptions.includes("Others") && (
                   <input
-                    type="checkbox"
-                    checked={form.echoPerformed}
-                    onChange={(e) => setField("echoPerformed", e.target.checked)}
-                    className="w-4 h-4 accent-[#16325c]"
+                    type="text"
+                    value={form.virologyOther}
+                    onChange={(e) => setField("virologyOther", e.target.value)}
+                    placeholder="Specify other finding..."
+                    className="flex-1 min-w-[180px] max-w-sm px-3 py-1 rounded-lg border border-slate-300 text-sm"
                   />
-                  Echocardiography (Mandatory if Age &gt; 60 years)
-                </label>
-                {echoMandatory && !form.echoPerformed && (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">
-                    <AlertTriangle className="w-3.5 h-3.5" /> Mandatory for Age{" "}
-                    {ageNumber}
-                  </span>
                 )}
               </div>
-              {(form.echoPerformed || hasFilesFor("ECHO")) &&
-                renderAttachmentsFor("ECHO")}
-            </div>
+            )}
           </div>
+
+          <div className="px-4 py-2 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            Cardiac
+          </div>
+          {renderChecklistRow("ECG", "ECG", {
+            control: (
+              <SegmentedControl
+                ariaLabel="ECG"
+                value={form.ecgStatus}
+                onChange={(v) => setField("ecgStatus", v)}
+                options={[
+                  { value: "NOT_DONE", label: "Not done" },
+                  { value: "NORMAL", label: "Normal", tone: "good" },
+                  { value: "ABNORMAL", label: "Abnormal", tone: "bad" },
+                ]}
+              />
+            ),
+          })}
+          {showEchoRow &&
+            renderChecklistRow("ECHO", "Echocardiography", {
+              hint:
+                echoMandatory && !form.echoPerformed ? (
+                  <span className="inline-flex items-center gap-1 font-semibold text-red-600">
+                    <AlertTriangle className="w-3.5 h-3.5" /> Required: age{" "}
+                    {ageNumber} &gt; 60
+                  </span>
+                ) : echoMandatory ? (
+                  "Required for age > 60"
+                ) : (
+                  "Required if age > 60"
+                ),
+              control: yesNoControl("echoPerformed", "Echocardiography", [
+                { value: "no", label: "Not done" },
+                { value: "yes", label: "Done", tone: "good" },
+              ]),
+            })}
         </div>
       </section>
 
@@ -1133,14 +984,14 @@ export function PatientFormClient({
         </div>
       </section>
 
-      {/* SECTION 7: CASE SUMMARY */}
+      {/* SECTION 6: CASE SUMMARY */}
       <section
         id="sec-summary"
         className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
       >
         <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3">
           <h2 className="text-sm font-bold uppercase tracking-wide text-[#16325c]">
-            Case Summary
+            6. Case Summary
           </h2>
         </div>
         <div className="p-5">
@@ -1163,14 +1014,10 @@ export function PatientFormClient({
                 <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
                 Unsaved changes
               </span>
-            ) : isEdit ? (
+            ) : (
               <span className="hidden sm:inline-flex items-center gap-1.5 text-slate-500">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                 All changes saved
-              </span>
-            ) : (
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-slate-500">
-                New patient draft
               </span>
             )}
             <span className="hidden md:inline text-slate-400">
@@ -1179,7 +1026,7 @@ export function PatientFormClient({
           </div>
 
           <div className="flex items-center gap-2">
-            {isEdit && form.id && (
+            {form.id && (
               <Link
                 href={`/hospitals/${hospitalId}/patients/${form.id}/print`}
                 target="_blank"
@@ -1200,7 +1047,7 @@ export function PatientFormClient({
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  {isEdit ? "Save Profile" : "Create Profile"}
+                  Save Profile
                 </>
               )}
             </button>

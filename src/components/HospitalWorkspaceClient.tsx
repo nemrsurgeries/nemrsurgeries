@@ -22,33 +22,9 @@ import {
   FUNDING_OPTIONS,
 } from "@/lib/constants";
 import type { PatientSummary } from "@/lib/patients-query";
+import { computeReadiness, isEchoRequired } from "@/lib/readiness";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
-
-function computeReadiness(p: PatientSummary): {
-  done: number;
-  total: number;
-  pct: number;
-  echoRequired: boolean;
-} {
-  const echoRequired = p.age !== null && p.age > 60 && !p.echoPerformed;
-  const checks = [
-    p.preReductionXrayReviewed,
-    p.virologyChecked,
-    p.ecgStatus !== "NOT_DONE",
-    p.age !== null && p.age > 60 ? p.echoPerformed : true,
-    p.anestheticClearance === "APPROVED",
-    Boolean(p.fundingStatus && p.fundingStatus !== "PRIVATE_PENDING"),
-  ];
-  const done = checks.filter(Boolean).length;
-  const total = checks.length;
-  return {
-    done,
-    total,
-    pct: Math.round((done / total) * 100),
-    echoRequired,
-  };
-}
 
 export function HospitalWorkspaceClient({
   hospitalId,
@@ -64,7 +40,7 @@ export function HospitalWorkspaceClient({
   const [patients, setPatients] = useState<PatientSummary[]>(initialPatients);
   const [loading, setLoading] = useState(false);
   const [q, setQ] = useState("");
-  const [clearance, setClearance] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"" | "ready" | "pending">("");
   const [funding, setFunding] = useState("");
   const [echoAlertOnly, setEchoAlertOnly] = useState(false);
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
@@ -138,37 +114,36 @@ export function HospitalWorkspaceClient({
   }, [fetchPatients]);
 
   const kpis = useMemo(() => {
-    let fit = 0;
+    let ready = 0;
     let pending = 0;
     let echoAlerts = 0;
     for (const p of patients) {
-      if (p.anestheticClearance === "APPROVED") fit += 1;
+      if (computeReadiness(p).ready) ready += 1;
       else pending += 1;
-      if (p.age !== null && p.age > 60 && !p.echoPerformed) echoAlerts += 1;
+      if (isEchoRequired(p.age) && !p.echoPerformed) echoAlerts += 1;
     }
-    return { total: patients.length, fit, pending, echoAlerts };
+    return { total: patients.length, ready, pending, echoAlerts };
   }, [patients]);
 
   const visiblePatients = useMemo(() => {
     return patients.filter((p) => {
-      if (echoAlertOnly) {
-        if (!(p.age !== null && p.age > 60 && !p.echoPerformed)) return false;
+      if (echoAlertOnly && !(isEchoRequired(p.age) && !p.echoPerformed)) {
+        return false;
       }
-      if (clearance === "APPROVED") {
-        return p.anestheticClearance === "APPROVED";
-      }
-      if (clearance === "PENDING_NOT_FIT") {
-        return p.anestheticClearance !== "APPROVED";
+      if (statusFilter) {
+        const ready = computeReadiness(p).ready;
+        if (statusFilter === "ready" && !ready) return false;
+        if (statusFilter === "pending" && ready) return false;
       }
       return true;
     });
-  }, [patients, clearance, echoAlertOnly]);
+  }, [patients, statusFilter, echoAlertOnly]);
 
-  const hasActiveFilters = Boolean(q.trim() || clearance || funding || echoAlertOnly);
+  const hasActiveFilters = Boolean(q.trim() || statusFilter || funding || echoAlertOnly);
 
   function clearAllFilters() {
     setQ("");
-    setClearance("");
+    setStatusFilter("");
     setFunding("");
     setEchoAlertOnly(false);
   }
@@ -220,11 +195,11 @@ export function HospitalWorkspaceClient({
             <button
               type="button"
               onClick={() => {
-                setClearance("");
+                setStatusFilter("");
                 setEchoAlertOnly(false);
               }}
               className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                !clearance && !echoAlertOnly
+                !statusFilter && !echoAlertOnly
                   ? "bg-[#16325c] text-white"
                   : "text-slate-600 hover:bg-slate-100"
               }`}
@@ -235,35 +210,36 @@ export function HospitalWorkspaceClient({
               type="button"
               onClick={() => {
                 setEchoAlertOnly(false);
-                setClearance((prev) => (prev === "APPROVED" ? "" : "APPROVED"));
+                setStatusFilter((prev) => (prev === "ready" ? "" : "ready"));
               }}
               className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                clearance === "APPROVED" && !echoAlertOnly
+                statusFilter === "ready" && !echoAlertOnly
                   ? "bg-[#16325c] text-white"
                   : "text-slate-600 hover:bg-slate-100"
               }`}
             >
-              OR Ready ({kpis.fit})
+              Ready for OR ({kpis.ready})
             </button>
             <button
               type="button"
               onClick={() => {
                 setEchoAlertOnly(false);
-                setClearance((prev) =>
-                  prev === "PENDING_NOT_FIT" ? "" : "PENDING_NOT_FIT"
-                );
+                setStatusFilter((prev) => (prev === "pending" ? "" : "pending"));
               }}
               className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                clearance === "PENDING_NOT_FIT" && !echoAlertOnly
+                statusFilter === "pending" && !echoAlertOnly
                   ? "bg-[#16325c] text-white"
                   : "text-slate-600 hover:bg-slate-100"
               }`}
             >
-              Pending ({kpis.pending})
+              Not Ready ({kpis.pending})
             </button>
             <button
               type="button"
-              onClick={() => setEchoAlertOnly((prev) => !prev)}
+              onClick={() => {
+                setStatusFilter("");
+                setEchoAlertOnly((prev) => !prev);
+              }}
               className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 echoAlertOnly
                   ? "bg-red-600 text-white"
@@ -474,7 +450,14 @@ export function HospitalWorkspaceClient({
                       )}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
+                      <div
+                        className="flex items-center gap-2"
+                        title={
+                          readiness.ready
+                            ? "Ready for OR"
+                            : `Missing: ${readiness.missing.map((m) => m.message).join("; ")}`
+                        }
+                      >
                         <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
@@ -491,6 +474,11 @@ export function HospitalWorkspaceClient({
                           {readiness.done}/{readiness.total}
                         </span>
                       </div>
+                      {!readiness.ready && (
+                        <div className="text-[11px] text-amber-800 mt-0.5 truncate max-w-[180px]">
+                          {readiness.missing.map((m) => m.short).join(", ")}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap text-xs text-slate-600">
                       {p.fundingStatus ? FUNDING_LABELS[p.fundingStatus] : "—"}
@@ -595,12 +583,30 @@ export function HospitalWorkspaceClient({
                       files
                     </span>
                   </div>
+
+                  {readiness.ready ? (
+                    <p className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Ready for OR
+                    </p>
+                  ) : (
+                    <p className="text-xs text-amber-800">
+                      <span className="font-semibold">Missing:</span>{" "}
+                      {readiness.missing.map((m) => m.short).join(" · ")}
+                    </p>
+                  )}
                 </div>
 
                 {/* Readiness + Actions */}
                 <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-stretch sm:items-center justify-between lg:justify-end gap-3 shrink-0 border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100">
                   <div className="flex items-center gap-3">
-                    <div className="w-28">
+                    <div
+                      className="w-28"
+                      title={
+                        readiness.ready
+                          ? "Ready for OR"
+                          : `Missing: ${readiness.missing.map((m) => m.message).join("; ")}`
+                      }
+                    >
                       <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 mb-1">
                         <span>Pre-Op</span>
                         <span className="font-mono font-semibold text-slate-700">
