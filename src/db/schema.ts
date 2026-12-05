@@ -37,6 +37,7 @@ export const sessions = pgTable(
 
 export const hospitals = pgTable("hospitals", {
   id: uuid("id").defaultRandom().primaryKey(),
+  slug: text("slug").unique(),
   name: text("name").notNull(),
   code: text("code"),
   location: text("location"),
@@ -92,6 +93,7 @@ export const patients = pgTable(
   "patients",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    slug: text("slug").unique(),
     hospitalId: uuid("hospital_id")
       .notNull()
       .references(() => hospitals.id, { onDelete: "cascade" }),

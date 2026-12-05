@@ -13,7 +13,7 @@ export default async function HomePage() {
 
   const hospitals = await getUserHospitals(user);
   if (hospitals.length === 1) {
-    redirect(`/hospitals/${hospitals[0].hospitalId}`);
+    redirect(`/hospitals/${hospitals[0].hospitalSlug || hospitals[0].hospitalId}`);
   }
 
   redirect("/hospitals");

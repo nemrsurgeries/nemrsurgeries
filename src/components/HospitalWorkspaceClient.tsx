@@ -28,11 +28,13 @@ import { CustomSelect } from "@/components/CustomSelect";
 
 export function HospitalWorkspaceClient({
   hospitalId,
+  hospitalSlug,
   hospitalName,
   hospitalLocation,
   initialPatients,
 }: {
   hospitalId: string;
+  hospitalSlug: string;
   hospitalName: string;
   hospitalLocation: string | null;
   initialPatients: PatientSummary[];
@@ -182,7 +184,7 @@ export function HospitalWorkspaceClient({
             )}
           </div>
           <Link
-            href={`/hospitals/${hospitalId}/patients/new`}
+            href={`/hospitals/${hospitalSlug}/patients/new`}
             className="sm:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" /> Add Patient
@@ -257,7 +259,7 @@ export function HospitalWorkspaceClient({
           </div>
 
           <Link
-            href={`/hospitals/${hospitalId}/patients/new`}
+            href={`/hospitals/${hospitalSlug}/patients/new`}
             className="hidden sm:inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-xs transition whitespace-nowrap"
           >
             <Plus className="w-4 h-4 shrink-0" /> Add Patient
@@ -386,7 +388,7 @@ export function HospitalWorkspaceClient({
             </button>
           ) : (
             <Link
-              href={`/hospitals/${hospitalId}/patients/new`}
+              href={`/hospitals/${hospitalSlug}/patients/new`}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold transition"
             >
               <Plus className="w-4 h-4" /> Create First Patient Profile
@@ -417,7 +419,7 @@ export function HospitalWorkspaceClient({
                   >
                     <td className="py-3 px-4">
                       <Link
-                        href={`/hospitals/${hospitalId}/patients/${p.id}`}
+                        href={`/hospitals/${hospitalSlug}/patients/${p.slug || p.id}`}
                         className="font-bold text-[#16325c] hover:underline block"
                       >
                         {p.patientName}
@@ -487,7 +489,7 @@ export function HospitalWorkspaceClient({
                     <td className="py-3 px-4 whitespace-nowrap text-right">
                       <div className="inline-flex items-center gap-1.5">
                         <Link
-                          href={`/hospitals/${hospitalId}/patients/${p.id}`}
+                          href={`/hospitals/${hospitalSlug}/patients/${p.slug || p.id}`}
                           className="px-3 py-1.5 rounded-lg bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition"
                         >
                           Open
@@ -521,7 +523,7 @@ export function HospitalWorkspaceClient({
                 <div className="space-y-2 min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Link
-                      href={`/hospitals/${hospitalId}/patients/${p.id}`}
+                      href={`/hospitals/${hospitalSlug}/patients/${p.slug || p.id}`}
                       className="text-base font-bold text-[#16325c] group-hover:text-sky-800 hover:underline"
                     >
                       {p.patientName}
@@ -647,7 +649,7 @@ export function HospitalWorkspaceClient({
 
                   <div className="flex items-center justify-end gap-2">
                     <Link
-                      href={`/hospitals/${hospitalId}/patients/${p.id}`}
+                      href={`/hospitals/${hospitalSlug}/patients/${p.slug || p.id}`}
                       className="flex-1 sm:flex-none text-center px-3.5 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition shadow-2xs"
                     >
                       Open Profile

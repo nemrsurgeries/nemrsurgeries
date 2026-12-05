@@ -23,6 +23,7 @@ import { CustomSelect } from "@/components/CustomSelect";
 
 interface HospitalItem {
   id: string;
+  slug?: string | null;
   name: string;
   code: string | null;
   location: string | null;
@@ -521,7 +522,7 @@ export function AdminDashboardClient() {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <Link
-                        href={`/hospitals/${h.id}`}
+                        href={`/hospitals/${h.slug || h.id}`}
                         className="text-base font-bold text-slate-900 hover:text-[#16325c] hover:underline"
                       >
                         {h.name}
@@ -556,7 +557,7 @@ export function AdminDashboardClient() {
 
                   <div className="flex items-center gap-2 flex-wrap">
                     <Link
-                      href={`/hospitals/${h.id}`}
+                      href={`/hospitals/${h.slug || h.id}`}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition shadow-2xs"
                     >
                       <ExternalLink className="w-3.5 h-3.5" /> Open Patients

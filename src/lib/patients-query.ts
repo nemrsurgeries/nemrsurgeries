@@ -14,6 +14,7 @@ import {
 
 export interface PatientSummary {
   id: string;
+  slug: string | null;
   patientName: string;
   age: number | null;
   phoneNo: string | null;
@@ -97,6 +98,7 @@ export async function listHospitalPatients(
     db
       .select({
         id: patients.id,
+        slug: patients.slug,
         patientName: patients.patientName,
         age: patients.age,
         phoneNo: patients.phoneNo,
@@ -139,6 +141,7 @@ export async function listHospitalPatients(
 
   return rows.map((r) => ({
     id: r.id,
+    slug: r.slug,
     patientName: r.patientName,
     age: r.age,
     phoneNo: r.phoneNo,

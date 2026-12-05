@@ -1,10 +1,11 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { hospitals, patientAttachments, patients, users } from "@/db/schema";
+import { patientAttachments, users } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
 import { buildPermanentAttachmentPath } from "@/lib/pdf-link";
+import { resolveHospital, resolvePatient } from "@/lib/slugs";
 import { createPresignedDownloadUrl } from "@/lib/storage";
 import type { PatientFormData } from "@/components/PatientFormClient";
 import {
@@ -18,42 +19,30 @@ export default async function PatientPaperPdfPage(props: {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { hospitalId, patientId } = await props.params;
-  const access = await verifyHospitalAccess(user, hospitalId);
+  const { hospitalId: hospitalParam, patientId: patientParam } = await props.params;
+  const hospital = await resolveHospital(hospitalParam);
+  if (!hospital) notFound();
+
+  const access = await verifyHospitalAccess(user, hospital.id);
   if (!access.allowed) redirect("/hospitals");
 
+  const patient = await resolvePatient(hospital.id, patientParam);
+  if (!patient) notFound();
+
   const db = getDb();
-  const [hospitalRows, patientRows, rawAttachments, hdrs] = await Promise.all([
-    db.select().from(hospitals).where(eq(hospitals.id, hospitalId)).limit(1),
-    db
-      .select()
-      .from(patients)
-      .where(
-        and(
-          eq(patients.id, patientId),
-          eq(patients.hospitalId, hospitalId),
-          isNull(patients.deletedAt)
-        )
-      )
-      .limit(1),
+  const [rawAttachments, hdrs] = await Promise.all([
     db
       .select()
       .from(patientAttachments)
       .where(
         and(
-          eq(patientAttachments.patientId, patientId),
-          eq(patientAttachments.hospitalId, hospitalId)
+          eq(patientAttachments.patientId, patient.id),
+          eq(patientAttachments.hospitalId, hospital.id)
         )
       )
       .orderBy(desc(patientAttachments.createdAt)),
     headers(),
   ]);
-
-  const hospital = hospitalRows[0];
-  if (!hospital) notFound();
-
-  const patient = patientRows[0];
-  if (!patient) notFound();
 
   // Build absolute origin so exported PDF links work outside the browser (WhatsApp, Adobe Reader, iOS/Android)
   const host = hdrs.get("x-forwarded-host") || hdrs.get("host") || "";
@@ -87,8 +76,8 @@ export default async function PatientPaperPdfPage(props: {
           att.mimeType
         );
         const permanentPath = buildPermanentAttachmentPath({
-          hospitalId,
-          patientId,
+          hospitalId: hospital.id,
+          patientId: patient.id,
           attachmentId: att.id,
         });
         return {
@@ -148,6 +137,8 @@ export default async function PatientPaperPdfPage(props: {
   return (
     <PatientPaperPdfView
       hospitalId={hospital.id}
+      hospitalSlug={hospital.slug || hospital.id}
+      patientSlug={patient.slug || patient.id}
       hospitalName={hospital.name}
       hospitalLocation={hospital.location}
       patient={patientData}

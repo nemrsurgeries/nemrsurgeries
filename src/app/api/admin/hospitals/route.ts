@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { hospitalMemberships, hospitals, patients } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
+import { generateUniqueHospitalSlug } from "@/lib/slugs";
 
 const createHospitalSchema = z.object({
   name: z.string().trim().min(2, "Hospital name is required"),
@@ -69,9 +70,11 @@ export async function POST(request: Request) {
   }
 
   const db = getDb();
+  const slug = await generateUniqueHospitalSlug(parsed.data.name);
   const [created] = await db
     .insert(hospitals)
     .values({
+      slug,
       name: parsed.data.name,
       code: parsed.data.code || null,
       location: parsed.data.location || null,

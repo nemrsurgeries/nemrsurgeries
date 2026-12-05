@@ -86,11 +86,15 @@ export interface PatientFormData {
 
 export function PatientFormClient({
   hospitalId,
+  hospitalSlug,
+  patientSlug,
   hospitalName,
   initialData,
   initialAttachments = [],
 }: {
   hospitalId: string;
+  hospitalSlug: string;
+  patientSlug: string;
   hospitalName: string;
   initialData: PatientFormData;
   initialAttachments?: AttachmentItem[];
@@ -313,7 +317,7 @@ export function PatientFormClient({
     }
   }
 
-  const printHref = `/hospitals/${hospitalId}/patients/${form.id}/print`;
+  const printHref = `/hospitals/${hospitalSlug}/patients/${patientSlug}/print`;
 
   // The Paper PDF is rendered from saved data, so unsaved edits would be
   // missing from it. Ask to save first instead of opening a stale version.
@@ -350,7 +354,7 @@ export function PatientFormClient({
       );
       if (res.ok) {
         toast.success(`Deleted "${form.patientName}"`);
-        router.push(`/hospitals/${hospitalId}`);
+        router.push(`/hospitals/${hospitalSlug}`);
         router.refresh();
       } else {
         toast.error("Failed to delete patient profile.");
@@ -442,7 +446,7 @@ export function PatientFormClient({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <Link
-            href={`/hospitals/${hospitalId}`}
+            href={`/hospitals/${hospitalSlug}`}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16325c] hover:underline mb-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back to {hospitalName}

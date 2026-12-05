@@ -1,9 +1,10 @@
 import { notFound, redirect } from "next/navigation";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { hospitals, patientAttachments, patients, users } from "@/db/schema";
+import { patientAttachments, users } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
 import { buildAttachmentOpenPath } from "@/lib/pdf-link";
+import { resolveHospital, resolvePatient } from "@/lib/slugs";
 import { AppHeader } from "@/components/AppHeader";
 import {
   PatientFormClient,
@@ -16,41 +17,27 @@ export default async function PatientDetailPage(props: {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { hospitalId, patientId } = await props.params;
-  const access = await verifyHospitalAccess(user, hospitalId);
-  if (!access.allowed) redirect("/hospitals");
-
-  const db = getDb();
-  const [hospitalRows, patientRows, rawAttachments] = await Promise.all([
-    db.select().from(hospitals).where(eq(hospitals.id, hospitalId)).limit(1),
-    db
-      .select()
-      .from(patients)
-      .where(
-        and(
-          eq(patients.id, patientId),
-          eq(patients.hospitalId, hospitalId),
-          isNull(patients.deletedAt)
-        )
-      )
-      .limit(1),
-    db
-      .select()
-      .from(patientAttachments)
-      .where(
-        and(
-          eq(patientAttachments.patientId, patientId),
-          eq(patientAttachments.hospitalId, hospitalId)
-        )
-      )
-      .orderBy(desc(patientAttachments.createdAt)),
-  ]);
-
-  const hospital = hospitalRows[0];
+  const { hospitalId: hospitalParam, patientId: patientParam } = await props.params;
+  const hospital = await resolveHospital(hospitalParam);
   if (!hospital) notFound();
 
-  const patient = patientRows[0];
+  const access = await verifyHospitalAccess(user, hospital.id);
+  if (!access.allowed) redirect("/hospitals");
+
+  const patient = await resolvePatient(hospital.id, patientParam);
   if (!patient) notFound();
+
+  const db = getDb();
+  const rawAttachments = await db
+    .select()
+    .from(patientAttachments)
+    .where(
+      and(
+        eq(patientAttachments.patientId, patient.id),
+        eq(patientAttachments.hospitalId, hospital.id)
+      )
+    )
+    .orderBy(desc(patientAttachments.createdAt));
 
   const userIds = Array.from(
     new Set(
@@ -75,8 +62,8 @@ export default async function PatientDetailPage(props: {
     mimeType: att.mimeType,
     sizeBytes: att.sizeBytes,
     url: buildAttachmentOpenPath({
-      hospitalId,
-      patientId,
+      hospitalId: hospital.id,
+      patientId: patient.id,
       attachmentId: att.id,
     }),
   }));
@@ -134,6 +121,8 @@ export default async function PatientDetailPage(props: {
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <PatientFormClient
           hospitalId={hospital.id}
+          hospitalSlug={hospital.slug || hospital.id}
+          patientSlug={patient.slug || patient.id}
           hospitalName={hospital.name}
           initialData={initialData}
           initialAttachments={attachments}

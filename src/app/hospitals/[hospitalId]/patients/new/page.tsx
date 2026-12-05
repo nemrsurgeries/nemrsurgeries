@@ -1,8 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { hospitals } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
+import { resolveHospital } from "@/lib/slugs";
 import { AppHeader } from "@/components/AppHeader";
 import { QuickAddPatientClient } from "@/components/QuickAddPatientClient";
 
@@ -12,18 +10,12 @@ export default async function NewPatientPage(props: {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { hospitalId } = await props.params;
-  const access = await verifyHospitalAccess(user, hospitalId);
-  if (!access.allowed) redirect("/hospitals");
-
-  const db = getDb();
-  const [hospital] = await db
-    .select()
-    .from(hospitals)
-    .where(eq(hospitals.id, hospitalId))
-    .limit(1);
-
+  const { hospitalId: hospitalParam } = await props.params;
+  const hospital = await resolveHospital(hospitalParam);
   if (!hospital) notFound();
+
+  const access = await verifyHospitalAccess(user, hospital.id);
+  if (!access.allowed) redirect("/hospitals");
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -35,6 +27,7 @@ export default async function NewPatientPage(props: {
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <QuickAddPatientClient
           hospitalId={hospital.id}
+          hospitalSlug={hospital.slug || hospital.id}
           hospitalName={hospital.name}
         />
       </main>

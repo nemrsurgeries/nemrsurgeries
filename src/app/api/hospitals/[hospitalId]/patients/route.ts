@@ -4,6 +4,7 @@ import { patients } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
 import { listHospitalPatients } from "@/lib/patients-query";
+import { generateUniquePatientSlug } from "@/lib/slugs";
 import { patientPayloadSchema } from "@/lib/validators";
 
 export async function GET(
@@ -60,10 +61,12 @@ export async function POST(
   }
 
   const db = getDb();
+  const slug = await generateUniquePatientSlug();
   const [created] = await db
     .insert(patients)
     .values({
       ...parsed.data,
+      slug,
       hospitalId,
       createdBy: user.id,
       updatedBy: user.id,

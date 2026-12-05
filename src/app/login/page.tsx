@@ -32,7 +32,8 @@ export default function LoginPage() {
       if (data.user?.isSuperAdmin) {
         router.push("/admin");
       } else if (data.hospitals?.length === 1) {
-        router.push(`/hospitals/${data.hospitals[0].hospitalId}`);
+        const h = data.hospitals[0];
+        router.push(`/hospitals/${h.hospitalSlug || h.hospitalId}`);
       } else {
         router.push("/hospitals");
       }

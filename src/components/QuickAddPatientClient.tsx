@@ -48,9 +48,11 @@ const LATER_SECTIONS = [
  */
 export function QuickAddPatientClient({
   hospitalId,
+  hospitalSlug,
   hospitalName,
 }: {
   hospitalId: string;
+  hospitalSlug: string;
   hospitalName: string;
 }) {
   const router = useRouter();
@@ -116,7 +118,9 @@ export function QuickAddPatientClient({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create patient");
       toast.success("Patient created. Continue with investigations below.");
-      router.push(`/hospitals/${hospitalId}/patients/${data.patient.id}`);
+      router.push(
+        `/hospitals/${hospitalSlug}/patients/${data.patient.slug || data.patient.id}`
+      );
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create patient");
@@ -129,7 +133,7 @@ export function QuickAddPatientClient({
       {/* Top Bar (same as the profile page) */}
       <div>
         <Link
-          href={`/hospitals/${hospitalId}`}
+          href={`/hospitals/${hospitalSlug}`}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16325c] hover:underline mb-1"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to {hospitalName}
@@ -189,7 +193,7 @@ export function QuickAddPatientClient({
       <div className="fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg no-print">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
           <Link
-            href={`/hospitals/${hospitalId}`}
+            href={`/hospitals/${hospitalSlug}`}
             className="px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition"
           >
             Cancel

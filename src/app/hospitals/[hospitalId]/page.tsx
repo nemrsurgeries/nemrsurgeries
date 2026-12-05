@@ -1,9 +1,7 @@
 import { notFound, redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { hospitals } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
 import { listHospitalPatients } from "@/lib/patients-query";
+import { resolveHospital } from "@/lib/slugs";
 import { AppHeader } from "@/components/AppHeader";
 import { HospitalWorkspaceClient } from "@/components/HospitalWorkspaceClient";
 
@@ -13,18 +11,14 @@ export default async function HospitalDetailPage(props: {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { hospitalId } = await props.params;
-  const access = await verifyHospitalAccess(user, hospitalId);
+  const { hospitalId: hospitalParam } = await props.params;
+  const hospital = await resolveHospital(hospitalParam);
+  if (!hospital) notFound();
+
+  const access = await verifyHospitalAccess(user, hospital.id);
   if (!access.allowed) redirect("/hospitals");
 
-  const db = getDb();
-  const [hospitalRows, initialPatients] = await Promise.all([
-    db.select().from(hospitals).where(eq(hospitals.id, hospitalId)).limit(1),
-    listHospitalPatients(hospitalId),
-  ]);
-
-  const hospital = hospitalRows[0];
-  if (!hospital) notFound();
+  const initialPatients = await listHospitalPatients(hospital.id);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -36,6 +30,7 @@ export default async function HospitalDetailPage(props: {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <HospitalWorkspaceClient
           hospitalId={hospital.id}
+          hospitalSlug={hospital.slug || hospital.id}
           hospitalName={hospital.name}
           hospitalLocation={hospital.location}
           initialPatients={initialPatients}

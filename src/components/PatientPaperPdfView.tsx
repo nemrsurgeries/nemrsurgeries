@@ -27,6 +27,8 @@ export interface PaperAttachmentItem {
 
 interface PatientPaperPdfViewProps {
   hospitalId: string;
+  hospitalSlug: string;
+  patientSlug: string;
   hospitalName: string;
   hospitalLocation: string | null;
   patient: PatientFormData;
@@ -136,6 +138,8 @@ function InlineAttachmentLinks({
 
 export function PatientPaperPdfView({
   hospitalId,
+  hospitalSlug,
+  patientSlug,
   hospitalName,
   hospitalLocation,
   patient,
@@ -197,7 +201,7 @@ export function PatientPaperPdfView({
     };
   }, []);
 
-  const profileHref = `/hospitals/${hospitalId}/patients/${patient.id}`;
+  const profileHref = `/hospitals/${hospitalSlug}/patients/${patientSlug}`;
 
   // The PDF opens in its own tab from the profile, so "Close" returns the
   // user to the profile they already have open. If the browser refuses to

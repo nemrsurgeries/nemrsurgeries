@@ -10,6 +10,7 @@ import {
   type HospitalRole,
 } from "@/db/schema";
 import { generateSessionToken, hashSessionToken } from "./password";
+import { isUuid } from "./slugs";
 
 export const SESSION_COOKIE_NAME = "nemr_session";
 const SESSION_TTL_DAYS = 14;
@@ -24,6 +25,7 @@ export interface AuthUser {
 
 export interface UserHospitalAccess {
   hospitalId: string;
+  hospitalSlug: string | null;
   hospitalName: string;
   hospitalCode: string | null;
   hospitalLocation: string | null;
@@ -110,6 +112,7 @@ export async function getUserHospitals(user: AuthUser): Promise<UserHospitalAcce
       .where(eq(hospitals.isActive, true));
     return allHospitals.map((h) => ({
       hospitalId: h.id,
+      hospitalSlug: h.slug,
       hospitalName: h.name,
       hospitalCode: h.code,
       hospitalLocation: h.location,
@@ -120,6 +123,7 @@ export async function getUserHospitals(user: AuthUser): Promise<UserHospitalAcce
   const rows = await db
     .select({
       hospitalId: hospitals.id,
+      hospitalSlug: hospitals.slug,
       hospitalName: hospitals.name,
       hospitalCode: hospitals.code,
       hospitalLocation: hospitals.location,
@@ -136,15 +140,18 @@ export async function getUserHospitals(user: AuthUser): Promise<UserHospitalAcce
 
 export async function verifyHospitalAccess(
   user: AuthUser,
-  hospitalId: string
+  hospitalIdOrSlug: string
 ): Promise<{ allowed: boolean; role: HospitalRole | "SUPER_ADMIN" | null }> {
   const db = getDb();
+  const hospitalMatch = isUuid(hospitalIdOrSlug)
+    ? eq(hospitals.id, hospitalIdOrSlug)
+    : eq(hospitals.slug, hospitalIdOrSlug.toLowerCase());
 
   if (user.isSuperAdmin) {
     const h = await db
       .select({ id: hospitals.id })
       .from(hospitals)
-      .where(and(eq(hospitals.id, hospitalId), eq(hospitals.isActive, true)))
+      .where(and(hospitalMatch, eq(hospitals.isActive, true)))
       .limit(1);
     return { allowed: h.length > 0, role: h.length > 0 ? "SUPER_ADMIN" : null };
   }
@@ -156,7 +163,7 @@ export async function verifyHospitalAccess(
     .where(
       and(
         eq(hospitalMemberships.userId, user.id),
-        eq(hospitalMemberships.hospitalId, hospitalId),
+        hospitalMatch,
         eq(hospitals.isActive, true)
       )
     )

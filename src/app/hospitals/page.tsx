@@ -48,7 +48,7 @@ export default async function HospitalsPage() {
             {hospitals.map((h) => (
               <Link
                 key={h.hospitalId}
-                href={`/hospitals/${h.hospitalId}`}
+                href={`/hospitals/${h.hospitalSlug || h.hospitalId}`}
                 className="group bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-[#16325c] hover:shadow-md transition flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2">
