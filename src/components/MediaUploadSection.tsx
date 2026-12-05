@@ -353,18 +353,18 @@ export function MediaUploadSection({
             {pendingFiles.map((file, idx) => (
               <div
                 key={`${file.name}-${idx}`}
-                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900"
+                className="max-w-full min-w-0 inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900"
               >
-                <span className="max-w-[180px] truncate font-medium">
+                <span className="min-w-0 flex-1 truncate font-medium">
                   {file.name}
                 </span>
-                <span className="text-[11px] font-mono text-amber-700">
+                <span className="text-[11px] font-mono text-amber-700 whitespace-nowrap shrink-0">
                   ({formatBytes(file.size)})
                 </span>
                 <button
                   type="button"
                   onClick={() => onRemovePendingFile(category, idx)}
-                  className="hover:text-red-600 cursor-pointer"
+                  className="hover:text-red-600 cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
