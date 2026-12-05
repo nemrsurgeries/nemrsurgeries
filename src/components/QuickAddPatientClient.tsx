@@ -3,26 +3,49 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Lock, Save } from "lucide-react";
 import { toast } from "sonner";
-import type { DoctorCaseRole, LimbDominance } from "@/db/schema";
-import { DOCTOR_CASE_ROLE_OPTIONS } from "@/lib/constants";
-import { CustomSelect } from "@/components/CustomSelect";
-import { SegmentedControl } from "@/components/SegmentedControl";
+import {
+  DemographicsFields,
+  FormSection,
+  FractureFields,
+  firstErrorSectionId,
+  todayIso,
+  validatePatientBasics,
+  type DemographicsErrors,
+  type DemographicsValues,
+  type FractureValues,
+} from "@/components/PatientFormSections";
 
-function todayIso() {
-  const d = new Date();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
+type QuickAddValues = DemographicsValues & FractureValues;
 
-const INPUT =
-  "w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]";
-const LABEL = "block text-xs font-semibold text-slate-700 mb-1";
+const EMPTY: QuickAddValues = {
+  patientName: "",
+  age: "",
+  phoneNo: "",
+  limbDominance: "",
+  dateOfAdmission: "",
+  mrnId: "",
+  doctorRole: "",
+  doctorRoleOther: "",
+  fractureDescription: "",
+  dateOfFracture: "",
+  relevantMedicalHistory: "",
+  pastSurgicalHistory: "",
+};
 
-type FieldErrors = Partial<Record<"patientName" | "doctorRole" | "doctorRoleOther", string>>;
+const LATER_SECTIONS = [
+  "3. Trauma & DM",
+  "4. Labs & Imaging",
+  "5. Anesthesia",
+  "6. Case Summary",
+];
 
+/**
+ * New Patient page: the first two sections of the patient profile form
+ * (same components as the edit page). Creating the patient opens the full
+ * profile, where the remaining sections are filled in as results arrive.
+ */
 export function QuickAddPatientClient({
   hospitalId,
   hospitalName,
@@ -32,37 +55,40 @@ export function QuickAddPatientClient({
 }) {
   const router = useRouter();
   const nameRef = useRef<HTMLInputElement>(null);
-
-  const [patientName, setPatientName] = useState("");
-  const [age, setAge] = useState("");
-  const [limbDominance, setLimbDominance] = useState<LimbDominance | "">("");
-  const [mrnId, setMrnId] = useState("");
-  const [fractureDescription, setFractureDescription] = useState("");
-  const [dateOfFracture, setDateOfFracture] = useState("");
-  const [dateOfAdmission, setDateOfAdmission] = useState("");
-  const [doctorRole, setDoctorRole] = useState<DoctorCaseRole | "">("");
-  const [doctorRoleOther, setDoctorRoleOther] = useState("");
-
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [values, setValues] = useState<QuickAddValues>(EMPTY);
+  const [errors, setErrors] = useState<DemographicsErrors>({});
   const [saving, setSaving] = useState(false);
 
-  // Default admission date to today (set on the client so it uses local time).
+  // Default admission date to today (on the client, so it uses local time).
   useEffect(() => {
-    setDateOfAdmission((prev) => prev || todayIso());
+    setValues((prev) =>
+      prev.dateOfAdmission ? prev : { ...prev, dateOfAdmission: todayIso() }
+    );
   }, []);
+
+  function setField<K extends keyof QuickAddValues>(
+    key: K,
+    value: QuickAddValues[K]
+  ) {
+    setValues((prev) => ({ ...prev, [key]: value }));
+    if (key in errors) setErrors((prev) => ({ ...prev, [key]: undefined }));
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    const nextErrors: FieldErrors = {};
-    if (!patientName.trim()) nextErrors.patientName = "Enter the patient's name.";
-    if (!doctorRole) nextErrors.doctorRole = "Select your role in this case.";
-    if (doctorRole === "OTHER" && !doctorRoleOther.trim()) {
-      nextErrors.doctorRoleOther = "Specify your role.";
-    }
+    const nextErrors = validatePatientBasics(values);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      if (nextErrors.patientName) nameRef.current?.focus();
+    const errorSection = firstErrorSectionId(nextErrors);
+    if (errorSection) {
+      toast.error("Please fix the highlighted fields");
+      if (nextErrors.patientName) {
+        nameRef.current?.focus();
+      } else {
+        document
+          .getElementById(errorSection)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
       return;
     }
 
@@ -72,20 +98,24 @@ export function QuickAddPatientClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          patientName: patientName.trim(),
-          age: age.trim() ? Number(age) : null,
-          limbDominance: limbDominance || null,
-          mrnId: mrnId.trim() || null,
-          fractureDescription: fractureDescription.trim() || null,
-          dateOfFracture: dateOfFracture || null,
-          dateOfAdmission: dateOfAdmission || null,
-          doctorRole,
-          doctorRoleOther: doctorRole === "OTHER" ? doctorRoleOther.trim() : null,
+          patientName: values.patientName.trim(),
+          age: values.age.trim() ? Number(values.age) : null,
+          phoneNo: values.phoneNo.trim() || null,
+          limbDominance: values.limbDominance || null,
+          dateOfAdmission: values.dateOfAdmission || null,
+          mrnId: values.mrnId.trim() || null,
+          doctorRole: values.doctorRole,
+          doctorRoleOther:
+            values.doctorRole === "OTHER" ? values.doctorRoleOther.trim() : null,
+          fractureDescription: values.fractureDescription.trim() || null,
+          dateOfFracture: values.dateOfFracture || null,
+          relevantMedicalHistory: values.relevantMedicalHistory.trim() || null,
+          pastSurgicalHistory: values.pastSurgicalHistory.trim() || null,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create patient");
-      toast.success("Patient created. Add investigations as they come in.");
+      toast.success("Patient created. Continue with investigations below.");
       router.push(`/hospitals/${hospitalId}/patients/${data.patient.id}`);
       router.refresh();
     } catch (err) {
@@ -95,7 +125,8 @@ export function QuickAddPatientClient({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="max-w-2xl mx-auto space-y-5">
+    <form onSubmit={handleSubmit} noValidate className="space-y-6 pb-24">
+      {/* Top Bar (same as the profile page) */}
       <div>
         <Link
           href={`/hospitals/${hospitalId}`}
@@ -106,196 +137,79 @@ export function QuickAddPatientClient({
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
           New Patient
         </h1>
-        <p className="text-sm text-slate-600 mt-0.5">
-          Start with the basics. Labs, imaging, anesthesia and funding can be
-          added on the patient&apos;s profile as results come in.
+        <p className="text-xs text-slate-500 mt-0.5">
+          Fill in the basics to create the profile. The remaining sections open
+          on the profile as results come in.
         </p>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
-        {/* Identity */}
-        <div className="grid grid-cols-2 sm:grid-cols-6 gap-4">
-          <div className="col-span-2 sm:col-span-4">
-            <label htmlFor="qa-name" className={LABEL}>
-              Patient name <span className="text-red-600">*</span>
-            </label>
-            <input
-              id="qa-name"
-              ref={nameRef}
-              type="text"
-              autoFocus
-              value={patientName}
-              onChange={(e) => {
-                setPatientName(e.target.value);
-                if (errors.patientName) setErrors((p) => ({ ...p, patientName: undefined }));
-              }}
-              placeholder="Full patient name"
-              aria-invalid={Boolean(errors.patientName)}
-              className={`${INPUT} ${errors.patientName ? "border-red-500 ring-1 ring-red-500" : ""}`}
-            />
-            {errors.patientName && (
-              <p className="text-xs text-red-600 mt-1">{errors.patientName}</p>
-            )}
-          </div>
-          <div className="col-span-1 sm:col-span-2">
-            <label htmlFor="qa-age" className={LABEL}>
-              Age (yrs)
-            </label>
-            <input
-              id="qa-age"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={150}
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
-              placeholder="e.g. 54"
-              className={INPUT}
-            />
-          </div>
+      <FormSection
+        id="sec-demographics"
+        title="1. Patient Identification & Clinical Demographics"
+      >
+        <DemographicsFields
+          values={values}
+          onChange={setField}
+          errors={errors}
+          nameInputRef={nameRef}
+          autoFocusName
+          minAdmissionDate={values.dateOfFracture}
+        />
+      </FormSection>
 
-          <div className="col-span-1 sm:col-span-3">
-            <span className={LABEL}>Side</span>
-            <SegmentedControl
-              ariaLabel="Side"
-              size="md"
-              className="w-full"
-              value={limbDominance}
-              onChange={setLimbDominance}
-              options={[
-                { value: "RIGHT", label: "Right" },
-                { value: "LEFT", label: "Left" },
-              ]}
-            />
-          </div>
-          <div className="col-span-2 sm:col-span-3">
-            <label htmlFor="qa-mrn" className={LABEL}>
-              MRN / ID
-            </label>
-            <input
-              id="qa-mrn"
-              type="text"
-              value={mrnId}
-              onChange={(e) => setMrnId(e.target.value)}
-              placeholder="Medical record number"
-              className={INPUT}
-            />
-          </div>
-        </div>
+      <FormSection id="sec-fracture" title="2. Fracture Details & Clinical History">
+        <FractureFields
+          values={values}
+          onChange={setField}
+          errors={errors}
+          admissionDate={values.dateOfAdmission}
+        />
+      </FormSection>
 
-        {/* Fracture */}
-        <div className="grid grid-cols-1 sm:grid-cols-6 gap-4 pt-4 border-t border-slate-100">
-          <div className="sm:col-span-6">
-            <label htmlFor="qa-fracture" className={LABEL}>
-              Fracture description
-            </label>
-            <textarea
-              id="qa-fracture"
-              rows={2}
-              value={fractureDescription}
-              onChange={(e) => setFractureDescription(e.target.value)}
-              placeholder="e.g. Closed displaced intertrochanteric fracture right femur (AO 31-A2)"
-              className={INPUT}
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label htmlFor="qa-fracture-date" className={LABEL}>
-              Date of fracture
-            </label>
-            <input
-              id="qa-fracture-date"
-              type="date"
-              value={dateOfFracture}
-              onChange={(e) => setDateOfFracture(e.target.value)}
-              className={INPUT}
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label htmlFor="qa-admission" className={LABEL}>
-              Date of admission
-            </label>
-            <input
-              id="qa-admission"
-              type="date"
-              value={dateOfAdmission}
-              onChange={(e) => setDateOfAdmission(e.target.value)}
-              className={INPUT}
-            />
-          </div>
-        </div>
-
-        {/* Role */}
-        <div className="grid grid-cols-1 sm:grid-cols-6 gap-4 pt-4 border-t border-slate-100">
-          <div className="sm:col-span-3">
-            <span className={LABEL}>
-              Your role in this case <span className="text-red-600">*</span>
-            </span>
-            <div
-              className={
-                errors.doctorRole ? "rounded-lg ring-1 ring-red-500" : undefined
-              }
+      {/* Sections that unlock after the profile exists */}
+      <div className="rounded-2xl border border-dashed border-slate-300 px-5 py-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {LATER_SECTIONS.map((label) => (
+            <span
+              key={label}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500"
             >
-              <CustomSelect
-                value={doctorRole}
-                onChange={(v) => {
-                  setDoctorRole(v as DoctorCaseRole);
-                  setErrors((p) => ({ ...p, doctorRole: undefined }));
-                }}
-                placeholder="Select your role..."
-                options={DOCTOR_CASE_ROLE_OPTIONS}
-              />
-            </div>
-            {errors.doctorRole && (
-              <p className="text-xs text-red-600 mt-1">{errors.doctorRole}</p>
-            )}
-          </div>
-          {doctorRole === "OTHER" && (
-            <div className="sm:col-span-3">
-              <label htmlFor="qa-role-other" className={LABEL}>
-                Specify role <span className="text-red-600">*</span>
-              </label>
-              <input
-                id="qa-role-other"
-                type="text"
-                value={doctorRoleOther}
-                onChange={(e) => {
-                  setDoctorRoleOther(e.target.value);
-                  setErrors((p) => ({ ...p, doctorRoleOther: undefined }));
-                }}
-                placeholder="e.g. Trauma team lead"
-                aria-invalid={Boolean(errors.doctorRoleOther)}
-                className={`${INPUT} ${errors.doctorRoleOther ? "border-red-500 ring-1 ring-red-500" : ""}`}
-              />
-              {errors.doctorRoleOther && (
-                <p className="text-xs text-red-600 mt-1">{errors.doctorRoleOther}</p>
-              )}
-            </div>
-          )}
+              <Lock className="w-3 h-3" /> {label}
+            </span>
+          ))}
         </div>
+        <p className="text-xs text-slate-500 mt-2">
+          Trauma screen, labs &amp; imaging uploads, anesthesia, funding and the
+          case summary are filled in on the patient&apos;s profile after you
+          create it.
+        </p>
       </div>
 
-      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
-        <Link
-          href={`/hospitals/${hospitalId}`}
-          className="text-center px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition"
-        >
-          Cancel
-        </Link>
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-sm transition disabled:opacity-60 cursor-pointer"
-        >
-          {saving ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" /> Creating...
-            </>
-          ) : (
-            <>
-              Create &amp; continue <ArrowRight className="w-4 h-4" />
-            </>
-          )}
-        </button>
+      {/* Sticky Bottom Action Bar (same as the profile page) */}
+      <div className="fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg no-print">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+          <Link
+            href={`/hospitals/${hospitalId}`}
+            className="px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition"
+          >
+            Cancel
+          </Link>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-sm transition disabled:opacity-60 cursor-pointer"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" /> Creating...
+              </>
+            ) : (
+              <>
+                <Save className="w-4 h-4" /> Create Profile
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </form>
   );

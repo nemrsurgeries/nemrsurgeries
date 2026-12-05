@@ -23,13 +23,19 @@ import type {
   LimbDominance,
 } from "@/db/schema";
 import {
-  DOCTOR_CASE_ROLE_OPTIONS,
   FUNDING_OPTIONS,
   VIROLOGY_OPTIONS,
 } from "@/lib/constants";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { CustomSelect } from "@/components/CustomSelect";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import {
+  DemographicsFields,
+  FormSection,
+  FractureFields,
+  firstErrorSectionId,
+  validatePatientBasics,
+  type DemographicsErrors,
+} from "@/components/PatientFormSections";
 import {
   MediaUploadSection,
   type AttachmentItem,
@@ -96,8 +102,10 @@ export function PatientFormClient({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<DemographicsErrors>({});
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [pdfPromptOpen, setPdfPromptOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
@@ -202,6 +210,9 @@ export function PatientFormClient({
     value: PatientFormData[K]
   ) {
     setForm((prev) => ({ ...prev, [key]: value }));
+    if (key in fieldErrors) {
+      setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
+    }
   }
 
   function toggleVirologyOption(opt: string) {
@@ -218,15 +229,20 @@ export function PatientFormClient({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.doctorRole) {
-      setError("Please select your role in this patient's case.");
-      toast.error("Please select your role in this case");
-      return;
-    }
-    if (form.doctorRole === "OTHER" && !form.doctorRoleOther.trim()) {
-      setError("Please specify your role in this patient's case.");
-      toast.error("Please specify your custom role");
-      return;
+    await saveProfile();
+  }
+
+  /** Saves the form. Resolves true on success, false on validation/save error. */
+  async function saveProfile(): Promise<boolean> {
+    const nextErrors = validatePatientBasics(form);
+    setFieldErrors(nextErrors);
+    const errorSection = firstErrorSectionId(nextErrors);
+    if (errorSection) {
+      toast.error("Please fix the highlighted fields");
+      document
+        .getElementById(errorSection)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return false;
     }
     setSaving(true);
     setError(null);
@@ -286,12 +302,41 @@ export function PatientFormClient({
       setSavedNotice("Patient profile updated successfully.");
       toast.success("Patient profile updated");
       router.refresh();
+      return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Save failed";
       setError(msg);
       toast.error(msg);
+      return false;
     } finally {
       setSaving(false);
+    }
+  }
+
+  const printHref = `/hospitals/${hospitalId}/patients/${form.id}/print`;
+
+  // The Paper PDF is rendered from saved data, so unsaved edits would be
+  // missing from it. Ask to save first instead of opening a stale version.
+  function handlePaperPdfClick(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!isDirty) return;
+    e.preventDefault();
+    setPdfPromptOpen(true);
+  }
+
+  async function saveThenOpenPdf() {
+    // Open the tab synchronously (inside the click) so popup blockers allow
+    // it, then point it at the PDF once the save has finished.
+    const pdfWindow = window.open("", "_blank");
+    setPdfPromptOpen(false);
+    const ok = await saveProfile();
+    if (!ok) {
+      pdfWindow?.close();
+      return;
+    }
+    if (pdfWindow) {
+      pdfWindow.location.href = printHref;
+    } else {
+      window.open(printHref, "_blank");
     }
   }
 
@@ -422,8 +467,9 @@ export function PatientFormClient({
 
         <div className="flex flex-wrap items-center gap-2 no-print">
             <Link
-              href={`/hospitals/${hospitalId}/patients/${form.id}/print`}
+              href={printHref}
               target="_blank"
+              onClick={handlePaperPdfClick}
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition"
               title="Open Official A4 Paper Form PDF with Clickable Media Links"
             >
@@ -493,203 +539,30 @@ export function PatientFormClient({
       </nav>
 
       {/* SECTION 1: PATIENT IDENTIFICATION & CLINICAL DEMOGRAPHICS */}
-      <section
+      <FormSection
         id="sec-demographics"
-        className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs"
+        title="1. Patient Identification & Clinical Demographics"
       >
-        <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3 rounded-t-2xl">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-[#16325c]">
-            1. Patient Identification & Clinical Demographics
-          </h2>
-        </div>
-        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="sm:col-span-2 lg:col-span-1">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Patient Name *
-            </label>
-            <input
-              type="text"
-              required
-              value={form.patientName}
-              onChange={(e) => setField("patientName", e.target.value)}
-              placeholder="Full patient name"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Age (Yrs)
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={150}
-              value={form.age}
-              onChange={(e) => setField("age", e.target.value)}
-              placeholder="e.g. 54"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Phone No
-            </label>
-            <input
-              type="tel"
-              value={form.phoneNo}
-              onChange={(e) => setField("phoneNo", e.target.value)}
-              placeholder="01xxxxxxxxx"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Limb / Dominance
-            </label>
-            <div className="flex gap-3 pt-1">
-              {(["RIGHT", "LEFT"] as const).map((side) => (
-                <label
-                  key={side}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg border text-sm font-medium cursor-pointer transition ${
-                    form.limbDominance === side
-                      ? "border-[#16325c] bg-sky-50 text-[#16325c]"
-                      : "border-slate-300 text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="limbDominance"
-                    checked={form.limbDominance === side}
-                    onChange={() => setField("limbDominance", side)}
-                    className="accent-[#16325c]"
-                  />
-                  {side === "RIGHT" ? "Right" : "Left"}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Date of Admission
-            </label>
-            <input
-              type="date"
-              value={form.dateOfAdmission}
-              onChange={(e) => setField("dateOfAdmission", e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              MRN / ID
-            </label>
-            <input
-              type="text"
-              value={form.mrnId}
-              onChange={(e) => setField("mrnId", e.target.value)}
-              placeholder="Medical Record Number"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-            />
-          </div>
-
-          <div className="sm:col-span-2 lg:col-span-1">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Doctor&apos;s Role in Case *
-            </label>
-            <CustomSelect
-              value={form.doctorRole}
-              onChange={(v) => setField("doctorRole", v as DoctorCaseRole)}
-              placeholder="Select your role..."
-              options={DOCTOR_CASE_ROLE_OPTIONS}
-            />
-          </div>
-
-          {form.doctorRole === "OTHER" && (
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Specify Role *
-              </label>
-              <input
-                type="text"
-                required
-                value={form.doctorRoleOther}
-                onChange={(e) => setField("doctorRoleOther", e.target.value)}
-                placeholder="e.g. Trauma Team Lead, On-Call Senior..."
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-              />
-            </div>
-          )}
-        </div>
-      </section>
+        <DemographicsFields
+          values={form}
+          onChange={setField}
+          errors={fieldErrors}
+          minAdmissionDate={form.dateOfFracture}
+        />
+      </FormSection>
 
       {/* SECTION 2: FRACTURE DETAILS & CLINICAL HISTORY */}
-      <section
+      <FormSection
         id="sec-fracture"
-        className="scroll-mt-32 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+        title="2. Fracture Details & Clinical History"
       >
-        <div className="bg-[#16325c]/5 border-b border-slate-200 px-5 py-3">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-[#16325c]">
-            2. Fracture Details & Clinical History
-          </h2>
-        </div>
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Fracture Description & Classification
-            </label>
-            <textarea
-              rows={3}
-              value={form.fractureDescription}
-              onChange={(e) => setField("fractureDescription", e.target.value)}
-              placeholder="e.g. Closed displaced intertrochanteric fracture right femur (AO 31-A2)..."
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Relevant Medical History
-            </label>
-            <textarea
-              rows={3}
-              value={form.relevantMedicalHistory}
-              onChange={(e) => setField("relevantMedicalHistory", e.target.value)}
-              placeholder="HTN, IHD, Asthma, Anticoagulants, Allergies..."
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Date of Fracture
-            </label>
-            <input
-              type="date"
-              value={form.dateOfFracture}
-              onChange={(e) => setField("dateOfFracture", e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Past Surgical History
-            </label>
-            <textarea
-              rows={2}
-              value={form.pastSurgicalHistory}
-              onChange={(e) => setField("pastSurgicalHistory", e.target.value)}
-              placeholder="Prior surgeries or implants..."
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
-            />
-          </div>
-        </div>
-      </section>
+        <FractureFields
+          values={form}
+          onChange={setField}
+          errors={fieldErrors}
+          admissionDate={form.dateOfAdmission}
+        />
+      </FormSection>
 
       {/* SECTION 3: TRAUMA TRIAGE & COMORBIDITY SCREEN */}
       <section
@@ -1028,8 +901,9 @@ export function PatientFormClient({
           <div className="flex items-center gap-2">
             {form.id && (
               <Link
-                href={`/hospitals/${hospitalId}/patients/${form.id}/print`}
+                href={printHref}
                 target="_blank"
+                onClick={handlePaperPdfClick}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
               >
                 <Printer className="w-3.5 h-3.5" /> Paper PDF
@@ -1054,6 +928,17 @@ export function PatientFormClient({
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pdfPromptOpen}
+        title="Save changes before opening the PDF?"
+        description="The Paper PDF is built from the saved profile. Your unsaved changes will only appear in it after you save."
+        confirmLabel="Save & open PDF"
+        destructive={false}
+        loading={saving}
+        onConfirm={saveThenOpenPdf}
+        onCancel={() => setPdfPromptOpen(false)}
+      />
 
       <ConfirmDialog
         open={deleteDialogOpen}

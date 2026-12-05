@@ -3,7 +3,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { patientAttachments, patients, users } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
-import { createPresignedDownloadUrl } from "@/lib/storage";
+import { buildAttachmentOpenPath } from "@/lib/pdf-link";
 import { writeAuditLog } from "@/lib/audit";
 import { patientPayloadSchema } from "@/lib/validators";
 
@@ -64,16 +64,14 @@ export async function GET(
     )
     .orderBy(desc(patientAttachments.createdAt));
 
-  const attachments = await Promise.all(
-    rawAttachments.map(async (att) => ({
-      ...att,
-      url: await createPresignedDownloadUrl(
-        att.fileKey,
-        att.storageProvider,
-        att.mimeType
-      ),
-    }))
-  );
+  const attachments = rawAttachments.map((att) => ({
+    ...att,
+    url: buildAttachmentOpenPath({
+      hospitalId,
+      patientId,
+      attachmentId: att.id,
+    }),
+  }));
 
   return NextResponse.json({
     patient: {

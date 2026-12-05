@@ -247,9 +247,17 @@ body {
     background: #ffffff !important;
     color: #0f172a !important;
   }
-  header,
+  /* Hide the app's top bar, but keep the paper form's own banner header. */
+  header:not(.paper-sheet header),
   .no-print {
     display: none !important;
+  }
+  /* Print the paper's navy banner and status colours even when the
+     browser's "Background graphics" option is off. */
+  .paper-sheet,
+  .paper-sheet * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   section {
     break-inside: avoid;

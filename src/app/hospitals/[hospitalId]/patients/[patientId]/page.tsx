@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { hospitals, patientAttachments, patients, users } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
-import { createPresignedDownloadUrl } from "@/lib/storage";
+import { buildAttachmentOpenPath } from "@/lib/pdf-link";
 import { AppHeader } from "@/components/AppHeader";
 import {
   PatientFormClient,
@@ -60,28 +60,26 @@ export default async function PatientDetailPage(props: {
     )
   );
 
-  const [userRows, attachments] = await Promise.all([
+  const userRows =
     userIds.length > 0
-      ? db
+      ? await db
           .select({ id: users.id, fullName: users.fullName })
           .from(users)
           .where(inArray(users.id, userIds))
-      : Promise.resolve([]),
-    Promise.all(
-      rawAttachments.map(async (att) => ({
-        id: att.id,
-        category: att.category,
-        fileName: att.fileName,
-        mimeType: att.mimeType,
-        sizeBytes: att.sizeBytes,
-        url: await createPresignedDownloadUrl(
-          att.fileKey,
-          att.storageProvider,
-          att.mimeType
-        ),
-      }))
-    ),
-  ]);
+      : [];
+
+  const attachments = rawAttachments.map((att) => ({
+    id: att.id,
+    category: att.category,
+    fileName: att.fileName,
+    mimeType: att.mimeType,
+    sizeBytes: att.sizeBytes,
+    url: buildAttachmentOpenPath({
+      hospitalId,
+      patientId,
+      attachmentId: att.id,
+    }),
+  }));
 
   const userNameMap = new Map(userRows.map((u) => [u.id, u.fullName]));
   const creatorName = patient.createdBy

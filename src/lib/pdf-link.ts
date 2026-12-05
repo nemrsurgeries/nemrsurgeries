@@ -48,3 +48,17 @@ export function buildPermanentAttachmentPath(params: {
   const sig = signAttachmentAccessToken(params);
   return `/api/hospitals/${params.hospitalId}/patients/${params.patientId}/attachments/${params.attachmentId}/open?sig=${encodeURIComponent(sig)}`;
 }
+
+/**
+ * In-app link to an attachment for logged-in hospital users. It goes through
+ * the /open route, which checks the session and redirects to a freshly
+ * presigned storage URL on every request, so it never expires while a
+ * patient page is left open.
+ */
+export function buildAttachmentOpenPath(params: {
+  hospitalId: string;
+  patientId: string;
+  attachmentId: string;
+}): string {
+  return `/api/hospitals/${params.hospitalId}/patients/${params.patientId}/attachments/${params.attachmentId}/open`;
+}

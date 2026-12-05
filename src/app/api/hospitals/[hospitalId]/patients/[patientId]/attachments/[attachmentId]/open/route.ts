@@ -64,5 +64,9 @@ export async function GET(
     ? new URL(freshUrl, url.origin).toString()
     : freshUrl;
 
-  return NextResponse.redirect(targetUrl, { status: 302 });
+  const response = NextResponse.redirect(targetUrl, { status: 302 });
+  // Presigned URLs live at least 15 minutes; let the browser reuse this
+  // redirect for 5 so thumbnails don't re-hit the server on every render.
+  response.headers.set("Cache-Control", "private, max-age=300");
+  return response;
 }

@@ -5,11 +5,8 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { patientAttachments, patients } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
-import {
-  createPresignedDownloadUrl,
-  createUploadInstruction,
-  deleteStoredObject,
-} from "@/lib/storage";
+import { createUploadInstruction, deleteStoredObject } from "@/lib/storage";
+import { buildAttachmentOpenPath } from "@/lib/pdf-link";
 import { writeAuditLog } from "@/lib/audit";
 
 const createAttachmentSchema = z.object({
@@ -90,11 +87,11 @@ export async function POST(
     })
     .returning();
 
-  const viewUrl = await createPresignedDownloadUrl(
-    fileKey,
-    uploadInstruction.provider,
-    parsed.data.mimeType
-  );
+  const viewUrl = buildAttachmentOpenPath({
+    hospitalId,
+    patientId,
+    attachmentId: attachment.id,
+  });
 
   await writeAuditLog({
     actorUserId: user.id,
