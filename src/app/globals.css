@@ -36,6 +36,16 @@ body {
   color: var(--foreground);
 }
 
+/* Prevent mobile browsers (especially iOS Safari) from auto-zooming on input focus,
+   which triggers whenever a focused form control has a font-size below 16px. */
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* =========================================================
    Medical-Grade Dark Mode Surface & Contrast System
    (Excludes .paper-sheet so A4 Paper PDF always stays white)
