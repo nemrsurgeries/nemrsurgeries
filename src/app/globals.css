@@ -46,6 +46,17 @@ body {
   }
 }
 
+/* Prevent iOS Safari native date inputs from overflowing narrow grid columns */
+input[type="date"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.5rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 /* =========================================================
    Medical-Grade Dark Mode Surface & Contrast System
    (Excludes .paper-sheet so A4 Paper PDF always stays white)

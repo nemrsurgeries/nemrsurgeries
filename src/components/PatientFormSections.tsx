@@ -13,7 +13,7 @@ import type { PatientFormData } from "@/components/PatientFormClient";
  */
 
 export const INPUT_CLASS =
-  "w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]";
+  "w-full min-w-0 max-w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]";
 const INVALID_CLASS = "border-red-500 ring-1 ring-red-500";
 const LABEL_CLASS = "block text-xs font-semibold text-slate-700 mb-1";
 
@@ -173,7 +173,7 @@ export function DemographicsFields({
         <FieldError message={errors.patientName} />
       </div>
 
-      <div className="col-span-1">
+      <div className="col-span-1 min-w-0">
         <label htmlFor="pf-age" className={LABEL_CLASS}>
           Age (Yrs)
         </label>
@@ -190,7 +190,7 @@ export function DemographicsFields({
         />
       </div>
 
-      <div className="col-span-1">
+      <div className="col-span-1 min-w-0">
         <label htmlFor="pf-phone" className={LABEL_CLASS}>
           Phone No
         </label>
@@ -219,7 +219,7 @@ export function DemographicsFields({
         />
       </div>
 
-      <div className="col-span-1">
+      <div className="col-span-2 sm:col-span-1 min-w-0">
         <label htmlFor="pf-admission" className={LABEL_CLASS}>
           Date of Admission
         </label>
@@ -236,7 +236,7 @@ export function DemographicsFields({
         <FieldError message={errors.dateOfAdmission} />
       </div>
 
-      <div className="col-span-1">
+      <div className="col-span-2 sm:col-span-1 min-w-0">
         <label htmlFor="pf-mrn" className={LABEL_CLASS}>
           MRN / ID
         </label>
