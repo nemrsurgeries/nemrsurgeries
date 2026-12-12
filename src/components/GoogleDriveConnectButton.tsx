@@ -109,7 +109,8 @@ export function GoogleDriveConnectButton() {
         type="button"
         onClick={handleConnect}
         title="Connect your personal Google Drive for direct file & patient summary storage"
-        className="inline-flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sky-100 transition font-medium cursor-pointer"
+        aria-label="Connect Google Drive"
+        className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm p-2 sm:px-3 sm:py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sky-100 transition font-medium cursor-pointer"
       >
         <HardDrive className="w-4 h-4 text-sky-200 shrink-0" />
         <span className="hidden sm:inline">Connect Drive</span>
@@ -123,14 +124,15 @@ export function GoogleDriveConnectButton() {
         type="button"
         onClick={() => setMenuOpen((o) => !o)}
         title={`Google Drive connected (${status.googleEmail})`}
-        className="inline-flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-100 transition font-medium cursor-pointer"
+        aria-label={`Google Drive connected (${status.googleEmail})`}
+        className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm p-2 sm:px-3 sm:py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-100 transition font-medium cursor-pointer"
       >
         <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
         <span className="hidden sm:inline">Drive</span>
       </button>
 
       {menuOpen && (
-        <div className="absolute right-0 mt-2 w-72 rounded-xl bg-white text-slate-800 shadow-lg border border-slate-200 p-3.5 z-50 space-y-3">
+        <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-72 rounded-xl bg-white text-slate-800 shadow-lg border border-slate-200 p-3.5 z-50 space-y-3">
           <div className="space-y-1">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
