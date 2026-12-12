@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { patientAttachments } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
 import { verifyAttachmentAccessToken } from "@/lib/pdf-link";
+import { fetchGoogleDriveFileStream } from "@/lib/google-drive";
 import { createPresignedDownloadUrl } from "@/lib/storage";
 
 export async function GET(
@@ -52,6 +53,56 @@ export async function GET(
 
   if (!att) {
     return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
+  }
+
+  if (att.storageProvider === "google_drive") {
+    if (!att.uploadedBy || att.fileKey.startsWith("pending:")) {
+      return NextResponse.json(
+        { error: "Google Drive file is not ready" },
+        { status: 404 }
+      );
+    }
+
+    try {
+      const rangeHeader = request.headers.get("range");
+      const driveRes = await fetchGoogleDriveFileStream(
+        att.uploadedBy,
+        att.fileKey,
+        rangeHeader
+      );
+
+      if (!driveRes.ok && driveRes.status !== 206) {
+        return NextResponse.json(
+          { error: "Unable to load file from Google Drive" },
+          { status: driveRes.status === 404 ? 404 : 502 }
+        );
+      }
+
+      const headers = new Headers();
+      headers.set(
+        "Content-Type",
+        driveRes.headers.get("content-type") || att.mimeType || "application/octet-stream"
+      );
+      const contentLength = driveRes.headers.get("content-length");
+      if (contentLength) headers.set("Content-Length", contentLength);
+      const contentRange = driveRes.headers.get("content-range");
+      if (contentRange) headers.set("Content-Range", contentRange);
+      headers.set("Accept-Ranges", "bytes");
+      const safeFileName = att.fileName.replace(/["\r\n]/g, "_");
+      headers.set("Content-Disposition", `inline; filename="${safeFileName}"`);
+      headers.set("Cache-Control", "private, max-age=300");
+
+      return new Response(driveRes.body, {
+        status: driveRes.status,
+        headers,
+      });
+    } catch (err) {
+      console.error("Failed to stream Google Drive attachment:", err);
+      return NextResponse.json(
+        { error: "Google Drive access error (owner may need to reconnect)" },
+        { status: 502 }
+      );
+    }
   }
 
   const freshUrl = await createPresignedDownloadUrl(

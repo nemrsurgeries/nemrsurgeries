@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { patients } from "@/db/schema";
+import { hospitals, patients } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
+import { syncPatientSummaryToGoogleDrive } from "@/lib/google-drive";
 import { listHospitalPatients } from "@/lib/patients-query";
 import { generateUniquePatientSlug } from "@/lib/slugs";
 import { patientPayloadSchema } from "@/lib/validators";
@@ -82,5 +84,20 @@ export async function POST(
     details: { patientName: created.patientName, mrnId: created.mrnId },
   });
 
-  return NextResponse.json({ patient: created }, { status: 201 });
+  const [hospital] = await db
+    .select({ name: hospitals.name })
+    .from(hospitals)
+    .where(eq(hospitals.id, hospitalId))
+    .limit(1);
+
+  const googleDriveSynced = await syncPatientSummaryToGoogleDrive({
+    userId: user.id,
+    hospitalName: hospital?.name || "Hospital",
+    patient: created,
+  });
+
+  return NextResponse.json(
+    { patient: created, googleDriveSynced },
+    { status: 201 }
+  );
 }

@@ -170,7 +170,7 @@ export type AttachmentCategory =
   | "ECG"
   | "ECHO";
 
-export type StorageProvider = "b2" | "cloudinary" | "neon" | "local";
+export type StorageProvider = "b2" | "cloudinary" | "neon" | "google_drive" | "local";
 
 export const patientAttachments = pgTable(
   "patient_attachments",
@@ -198,6 +198,25 @@ export const patientAttachments = pgTable(
     index("patient_attachments_patient_id_idx").on(table.patientId),
     index("patient_attachments_hospital_id_idx").on(table.hospitalId),
   ]
+);
+
+export const userGoogleDriveAccounts = pgTable(
+  "user_google_drive_accounts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    googleEmail: text("google_email").notNull(),
+    encryptedAccessToken: text("encrypted_access_token").notNull(),
+    encryptedRefreshToken: text("encrypted_refresh_token").notNull(),
+    tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }).notNull(),
+    rootFolderId: text("root_folder_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("user_google_drive_accounts_user_id_idx").on(table.userId)]
 );
 
 export const auditLogs = pgTable(

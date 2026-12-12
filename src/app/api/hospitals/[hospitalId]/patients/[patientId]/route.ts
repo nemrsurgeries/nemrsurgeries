@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
-import { patientAttachments, patients, users } from "@/db/schema";
+import { hospitals, patientAttachments, patients, users } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
 import { buildAttachmentOpenPath } from "@/lib/pdf-link";
 import { writeAuditLog } from "@/lib/audit";
+import { syncPatientSummaryToGoogleDrive } from "@/lib/google-drive";
 import { patientPayloadSchema } from "@/lib/validators";
 
 export async function GET(
@@ -135,7 +136,19 @@ export async function PATCH(
     details: { patientName: updated.patientName },
   });
 
-  return NextResponse.json({ patient: updated });
+  const [hospital] = await db
+    .select({ name: hospitals.name })
+    .from(hospitals)
+    .where(eq(hospitals.id, hospitalId))
+    .limit(1);
+
+  const googleDriveSynced = await syncPatientSummaryToGoogleDrive({
+    userId: user.id,
+    hospitalName: hospital?.name || "Hospital",
+    patient: updated,
+  });
+
+  return NextResponse.json({ patient: updated, googleDriveSynced });
 }
 
 export async function DELETE(

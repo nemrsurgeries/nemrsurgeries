@@ -66,12 +66,12 @@ function formatBytes(bytes: number): string {
 function uploadFileWithProgress(
   params: {
     uploadUrl: string;
-    uploadType: "put" | "cloudinary_form";
+    uploadType: "put" | "cloudinary_form" | "google_drive_resumable";
     formFields?: Record<string, string>;
     file: File;
   },
   onProgress: (percent: number) => void
-): Promise<void> {
+): Promise<{ driveFileId?: string }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.upload.onprogress = (evt) => {
@@ -82,7 +82,18 @@ function uploadFileWithProgress(
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         onProgress(100);
-        resolve();
+        let driveFileId: string | undefined;
+        if (params.uploadType === "google_drive_resumable" && xhr.responseText) {
+          try {
+            const parsed = JSON.parse(xhr.responseText);
+            if (typeof parsed?.id === "string") {
+              driveFileId = parsed.id;
+            }
+          } catch {
+            // Ignore parse errors
+          }
+        }
+        resolve({ driveFileId });
       } else {
         reject(new Error(`Upload failed (HTTP ${xhr.status})`));
       }
@@ -204,7 +215,7 @@ export function MediaUploadSection({
           );
         }
 
-        await uploadFileWithProgress(
+        const uploadResult = await uploadFileWithProgress(
           {
             uploadUrl: initData.uploadUrl,
             uploadType: initData.uploadType || "put",
@@ -213,6 +224,27 @@ export function MediaUploadSection({
           },
           setProgress
         );
+
+        if (initData.uploadType === "google_drive_resumable") {
+          if (!uploadResult.driveFileId) {
+            throw new Error("Google Drive did not return a file ID");
+          }
+          const finalizeRes = await fetch(
+            `/api/hospitals/${hospitalId}/patients/${patientId}/attachments`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                attachmentId: initData.attachment.id,
+                driveFileId: uploadResult.driveFileId,
+              }),
+            }
+          );
+          if (!finalizeRes.ok) {
+            throw new Error("Failed to finalize Google Drive attachment");
+          }
+        }
+
         onUploaded(initData.attachment);
       }
       toast.success(

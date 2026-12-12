@@ -32,7 +32,7 @@ interface CloudinaryConfig {
 }
 
 export interface ProviderUsageInfo {
-  provider: Exclude<StorageProvider, "local">;
+  provider: Exclude<StorageProvider, "local" | "google_drive">;
   label: string;
   configured: boolean;
   usedBytes: number;
@@ -45,6 +45,11 @@ export type UploadInstruction =
   | {
       provider: StorageProvider;
       uploadType: "put";
+      uploadUrl: string;
+    }
+  | {
+      provider: "google_drive";
+      uploadType: "google_drive_resumable";
       uploadUrl: string;
     }
   | {
@@ -239,7 +244,7 @@ export async function getStoragePoolUsage(): Promise<{
   const neonCfg = getNeonStorageConfig();
 
   const definitions: {
-    provider: Exclude<StorageProvider, "local">;
+    provider: Exclude<StorageProvider, "local" | "google_drive">;
     label: string;
     configured: boolean;
     capBytes: number;

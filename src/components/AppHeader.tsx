@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Building2, LogOut, ShieldCheck, Stethoscope } from "lucide-react";
+import { GoogleDriveConnectButton } from "@/components/GoogleDriveConnectButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 interface AppHeaderProps {
@@ -66,25 +67,27 @@ export function AppHeader({
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {user.isSuperAdmin
             ? !isOnAdmin && (
-                <Link
-                  href="/admin"
-                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition font-medium"
-                  title="Back to Admin Dashboard"
-                >
-                  <ShieldCheck className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span>Admin</span>
-                </Link>
-              )
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition font-medium"
+                title="Back to Admin Dashboard"
+              >
+                <ShieldCheck className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>Admin</span>
+              </Link>
+            )
             : !isOnHospitals && (
-                <Link
-                  href="/hospitals"
-                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition font-medium"
-                  title="Your Hospitals"
-                >
-                  <Building2 className="w-4 h-4 text-sky-200 shrink-0" />
-                  <span>Hospitals</span>
-                </Link>
-              )}
+              <Link
+                href="/hospitals"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition font-medium"
+                title="Your Hospitals"
+              >
+                <Building2 className="w-4 h-4 text-sky-200 shrink-0" />
+                <span>Hospitals</span>
+              </Link>
+            )}
+
+          <GoogleDriveConnectButton />
 
           <ThemeToggle />
 

@@ -3,8 +3,13 @@ import crypto from "crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { patientAttachments, patients } from "@/db/schema";
+import { hospitals, patientAttachments, patients } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
+import {
+  createGoogleDriveResumableUpload,
+  deleteGoogleDriveFile,
+  hasConnectedGoogleDrive,
+} from "@/lib/google-drive";
 import { createUploadInstruction, deleteStoredObject } from "@/lib/storage";
 import { buildAttachmentOpenPath } from "@/lib/pdf-link";
 import { writeAuditLog } from "@/lib/audit";
@@ -39,8 +44,14 @@ export async function POST(
 
   const db = getDb();
   const [patient] = await db
-    .select({ id: patients.id })
+    .select({
+      id: patients.id,
+      patientName: patients.patientName,
+      mrnId: patients.mrnId,
+      hospitalName: hospitals.name,
+    })
     .from(patients)
+    .innerJoin(hospitals, eq(patients.hospitalId, hospitals.id))
     .where(
       and(
         eq(patients.id, patientId),
@@ -64,13 +75,46 @@ export async function POST(
   }
 
   const safeName = parsed.data.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const fileKey = `hospitals/${hospitalId}/patients/${patientId}/${parsed.data.category}/${crypto.randomUUID()}-${safeName}`;
+  let fileKey = `hospitals/${hospitalId}/patients/${patientId}/${parsed.data.category}/${crypto.randomUUID()}-${safeName}`;
+  let uploadInstruction: Awaited<ReturnType<typeof createUploadInstruction>> | null =
+    null;
 
-  const uploadInstruction = await createUploadInstruction({
-    key: fileKey,
-    contentType: parsed.data.mimeType,
-    sizeBytes: parsed.data.sizeBytes,
-  });
+  // Prefer the current user's Google Drive when connected; fall back to cloud pool otherwise
+  if (await hasConnectedGoogleDrive(user.id)) {
+    try {
+      const origin =
+        request.headers.get("origin") || new URL(request.url).origin;
+      const driveSession = await createGoogleDriveResumableUpload({
+        userId: user.id,
+        hospitalName: patient.hospitalName,
+        patientName: patient.patientName,
+        mrnId: patient.mrnId,
+        category: parsed.data.category,
+        fileName: parsed.data.fileName,
+        mimeType: parsed.data.mimeType,
+        origin,
+      });
+      fileKey = `pending:${crypto.randomUUID()}`;
+      uploadInstruction = {
+        provider: "google_drive",
+        uploadType: "google_drive_resumable",
+        uploadUrl: driveSession.uploadUrl,
+      };
+    } catch (err) {
+      console.error(
+        "Google Drive upload init failed, falling back to storage pool:",
+        err
+      );
+    }
+  }
+
+  if (!uploadInstruction) {
+    uploadInstruction = await createUploadInstruction({
+      key: fileKey,
+      contentType: parsed.data.mimeType,
+      sizeBytes: parsed.data.sizeBytes,
+    });
+  }
 
   const [attachment] = await db
     .insert(patientAttachments)
@@ -122,6 +166,55 @@ export async function POST(
   );
 }
 
+const finalizeDriveAttachmentSchema = z.object({
+  attachmentId: z.string().uuid(),
+  driveFileId: z.string().trim().min(1).max(255),
+});
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ hospitalId: string; patientId: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { hospitalId, patientId } = await context.params;
+  const access = await verifyHospitalAccess(user, hospitalId);
+  if (!access.allowed) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const body = await request.json();
+  const parsed = finalizeDriveAttachmentSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid Drive file reference" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const [updated] = await db
+    .update(patientAttachments)
+    .set({ fileKey: parsed.data.driveFileId })
+    .where(
+      and(
+        eq(patientAttachments.id, parsed.data.attachmentId),
+        eq(patientAttachments.patientId, patientId),
+        eq(patientAttachments.hospitalId, hospitalId),
+        eq(patientAttachments.storageProvider, "google_drive"),
+        eq(patientAttachments.uploadedBy, user.id)
+      )
+    )
+    .returning();
+
+  if (!updated) {
+    return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
+  }
+
+  return NextResponse.json({ ok: true, attachment: updated });
+}
+
 export async function DELETE(
   request: Request,
   context: { params: Promise<{ hospitalId: string; patientId: string }> }
@@ -158,11 +251,17 @@ export async function DELETE(
   }
 
   try {
-    await deleteStoredObject(
-      deleted.fileKey,
-      deleted.storageProvider,
-      deleted.mimeType
-    );
+    if (deleted.storageProvider === "google_drive") {
+      if (deleted.uploadedBy && !deleted.fileKey.startsWith("pending:")) {
+        await deleteGoogleDriveFile(deleted.uploadedBy, deleted.fileKey);
+      }
+    } else {
+      await deleteStoredObject(
+        deleted.fileKey,
+        deleted.storageProvider,
+        deleted.mimeType
+      );
+    }
   } catch (err) {
     console.error("Failed to delete object from storage:", err);
   }
