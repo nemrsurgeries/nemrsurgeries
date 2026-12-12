@@ -25,6 +25,7 @@ import type { PatientSummary } from "@/lib/patients-query";
 import { computeReadiness, isEchoRequired } from "@/lib/readiness";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
+import { GoogleDriveConnectBanner } from "@/components/GoogleDriveConnectBanner";
 import { HospitalLocationLink } from "@/components/HospitalLocationLink";
 
 export function HospitalWorkspaceClient({
@@ -173,6 +174,7 @@ export function HospitalWorkspaceClient({
 
   return (
     <div className="space-y-4">
+      <GoogleDriveConnectBanner />
       {/* Minimal Header matching Admin Dashboard */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center justify-between gap-3 min-w-0">
@@ -194,14 +196,14 @@ export function HospitalWorkspaceClient({
 
         <div className="flex items-center gap-2.5">
           {/* Compact Segmented Status Filter Bar */}
-          <div className="no-scrollbar flex flex-1 sm:flex-none items-center rounded-xl bg-white p-1 border border-slate-200 shadow-xs overflow-x-auto">
+          <div className="no-scrollbar flex flex-1 sm:flex-none items-center gap-1 rounded-xl bg-white p-1 border border-slate-200 shadow-xs overflow-x-auto max-w-full">
             <button
               type="button"
               onClick={() => {
                 setStatusFilter("");
                 setEchoAlertOnly(false);
               }}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`shrink-0 inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 !statusFilter && !echoAlertOnly
                   ? "bg-[#16325c] text-white"
                   : "text-slate-600 hover:bg-slate-100"
@@ -215,7 +217,7 @@ export function HospitalWorkspaceClient({
                 setEchoAlertOnly(false);
                 setStatusFilter((prev) => (prev === "ready" ? "" : "ready"));
               }}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`shrink-0 inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 statusFilter === "ready" && !echoAlertOnly
                   ? "bg-[#16325c] text-white"
                   : "text-slate-600 hover:bg-slate-100"
@@ -230,7 +232,7 @@ export function HospitalWorkspaceClient({
                 setEchoAlertOnly(false);
                 setStatusFilter((prev) => (prev === "pending" ? "" : "pending"));
               }}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`shrink-0 inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 statusFilter === "pending" && !echoAlertOnly
                   ? "bg-[#16325c] text-white"
                   : "text-slate-600 hover:bg-slate-100"
@@ -244,7 +246,7 @@ export function HospitalWorkspaceClient({
                 setStatusFilter("");
                 setEchoAlertOnly((prev) => !prev);
               }}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              className={`shrink-0 inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 echoAlertOnly
                   ? "bg-red-600 text-white"
                   : kpis.echoAlerts > 0

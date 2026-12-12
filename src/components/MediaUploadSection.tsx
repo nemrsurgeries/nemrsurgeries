@@ -12,7 +12,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import type { AttachmentCategory } from "@/db/schema";
+import type { AttachmentCategory, StorageProvider } from "@/db/schema";
 import { toast } from "sonner";
 import { ATTACHMENT_CATEGORY_META } from "@/lib/constants";
 import { compressClinicalImage } from "@/lib/image-compress";
@@ -29,6 +29,7 @@ const ClinicalImageViewer = dynamic(
 export interface AttachmentItem {
   id: string;
   category: AttachmentCategory;
+  storageProvider?: StorageProvider;
   fileName: string;
   mimeType: string;
   sizeBytes: number;
@@ -188,6 +189,7 @@ export function MediaUploadSection({
     }
 
     try {
+      let driveCount = 0;
       for (let i = 0; i < processedFiles.length; i++) {
         const file = processedFiles[i];
         setUploadStatus(
@@ -245,10 +247,16 @@ export function MediaUploadSection({
           }
         }
 
+        if (initData.provider === "google_drive") {
+          driveCount += 1;
+        }
         onUploaded(initData.attachment);
       }
+      const plural = processedFiles.length > 1 ? "s" : "";
       toast.success(
-        `Uploaded ${processedFiles.length} file${processedFiles.length > 1 ? "s" : ""}`
+        driveCount === processedFiles.length
+          ? `Uploaded ${processedFiles.length} file${plural} to Google Drive`
+          : `Uploaded ${processedFiles.length} file${plural}`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Upload failed";
@@ -541,9 +549,16 @@ export function MediaUploadSection({
                       >
                         {att.fileName}
                       </a>
-                      <span className="text-[10px] font-mono text-slate-400">
-                        {formatBytes(att.sizeBytes)}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-mono text-slate-400">
+                          {formatBytes(att.sizeBytes)}
+                        </span>
+                        {att.storageProvider === "google_drive" && (
+                          <span className="text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Drive
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <button

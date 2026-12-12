@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Building2, ChevronRight, MapPin } from "lucide-react";
 import { getCurrentUser, getUserHospitals } from "@/lib/auth";
 import { AppHeader } from "@/components/AppHeader";
+import { GoogleDriveConnectBanner } from "@/components/GoogleDriveConnectBanner";
 import { isLocationUrl } from "@/components/HospitalLocationLink";
 
 export default async function HospitalsPage() {
@@ -16,6 +17,7 @@ export default async function HospitalsPage() {
     <div className="min-h-screen bg-slate-50">
       <AppHeader user={user} />
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <GoogleDriveConnectBanner />
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Your Hospitals</h1>
           <p className="text-sm text-slate-600 mt-1">

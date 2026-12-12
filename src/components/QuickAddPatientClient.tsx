@@ -117,7 +117,11 @@ export function QuickAddPatientClient({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create patient");
-      toast.success("Patient created. Continue with investigations below.");
+      toast.success(
+        data.googleDriveSynced
+          ? "Patient created & synced to Google Drive."
+          : "Patient created. Continue with investigations below."
+      );
       router.push(
         `/hospitals/${hospitalSlug}/patients/${data.patient.slug || data.patient.id}`
       );

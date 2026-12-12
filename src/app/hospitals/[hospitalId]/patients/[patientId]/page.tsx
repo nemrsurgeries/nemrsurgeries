@@ -58,6 +58,7 @@ export default async function PatientDetailPage(props: {
   const attachments = rawAttachments.map((att) => ({
     id: att.id,
     category: att.category,
+    storageProvider: att.storageProvider,
     fileName: att.fileName,
     mimeType: att.mimeType,
     sizeBytes: att.sizeBytes,

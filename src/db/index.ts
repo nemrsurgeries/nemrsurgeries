@@ -2,7 +2,6 @@ import { neon, neonConfig } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import * as schema from "./schema";
 
-neonConfig.fetchConnectionCache = true;
 neonConfig.fetchFunction = async (
   input: Parameters<typeof fetch>[0],
   init?: Parameters<typeof fetch>[1]

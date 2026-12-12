@@ -304,7 +304,11 @@ export function PatientFormClient({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save changes");
       setSavedSnapshot(snapshotToSave);
-      toast.success("Patient profile updated");
+      toast.success(
+        data.googleDriveSynced
+          ? "Patient profile updated & synced to Google Drive"
+          : "Patient profile updated"
+      );
       router.refresh();
       return true;
     } catch (err) {

@@ -50,6 +50,7 @@ interface UserItem {
   isActive: boolean;
   createdAt: string;
   memberships: MembershipItem[];
+  googleDriveEmail?: string | null;
 }
 
 interface StorageUsageResponse {
@@ -62,6 +63,11 @@ interface StorageUsageResponse {
     fileCount: number;
     percentUsed: number;
   }[];
+  googleDrive?: {
+    usedBytes: number;
+    fileCount: number;
+    connectedUsers: number;
+  };
   totalUsedBytes: number;
   totalCapBytes: number;
   totalFiles: number;
@@ -823,8 +829,18 @@ export function AdminDashboardClient() {
                   {users.map((u) => (
                     <tr key={u.id} className="hover:bg-slate-50/70">
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900">
-                          {u.fullName}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-semibold text-slate-900">
+                            {u.fullName}
+                          </span>
+                          {u.googleDriveEmail && (
+                            <span
+                              title={`Google Drive connected: ${u.googleDriveEmail}`}
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            >
+                              <HardDrive className="w-2.5 h-2.5" /> Drive
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-500 font-mono">
                           {u.username}
@@ -1082,7 +1098,34 @@ export function AdminDashboardClient() {
           </button>
 
           {showStorageDetails && (
-            <div className="px-4 pb-4 pt-1 border-t border-slate-100 grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="px-4 pb-4 pt-1 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {storage.googleDrive && (
+                <div className="rounded-xl border border-emerald-200 bg-slate-50/60 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800">
+                      Google Drive (Per-User)
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                      {storage.googleDrive.connectedUsers} connected
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 transition-all"
+                      style={{
+                        width: `${storage.googleDrive.fileCount > 0 ? 100 : 0}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-600">
+                    <span>
+                      {formatStorageSize(storage.googleDrive.usedBytes)} (User
+                      Quota)
+                    </span>
+                    <span>{storage.googleDrive.fileCount} files</span>
+                  </div>
+                </div>
+              )}
               {storage.providers.map((p) => (
                 <div
                   key={p.provider}

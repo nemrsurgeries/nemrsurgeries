@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { hospitalMemberships, hospitals, users } from "@/db/schema";
+import {
+  hospitalMemberships,
+  hospitals,
+  userGoogleDriveAccounts,
+  users,
+} from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { writeAuditLog } from "@/lib/audit";
@@ -62,10 +67,22 @@ export async function GET() {
     membershipByUser.set(m.userId, list);
   }
 
+  const driveAccounts = await db
+    .select({
+      userId: userGoogleDriveAccounts.userId,
+      googleEmail: userGoogleDriveAccounts.googleEmail,
+    })
+    .from(userGoogleDriveAccounts);
+
+  const driveByUser = new Map(
+    driveAccounts.map((d) => [d.userId, d.googleEmail])
+  );
+
   return NextResponse.json({
     users: allUsers.map((u) => ({
       ...u,
       memberships: membershipByUser.get(u.id) ?? [],
+      googleDriveEmail: driveByUser.get(u.id) ?? null,
     })),
   });
 }

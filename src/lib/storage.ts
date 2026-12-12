@@ -10,7 +10,11 @@ import fs from "fs/promises";
 import path from "path";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { patientAttachments, type StorageProvider } from "@/db/schema";
+import {
+  patientAttachments,
+  userGoogleDriveAccounts,
+  type StorageProvider,
+} from "@/db/schema";
 
 const LOCAL_UPLOAD_ROOT = path.join(process.cwd(), ".local-uploads");
 const GB = 1024 * 1024 * 1024;
@@ -218,19 +222,31 @@ function createCloudinarySignedUrl(
 
 export async function getStoragePoolUsage(): Promise<{
   providers: ProviderUsageInfo[];
+  googleDrive: {
+    usedBytes: number;
+    fileCount: number;
+    connectedUsers: number;
+  };
   totalUsedBytes: number;
   totalCapBytes: number;
   totalFiles: number;
 }> {
   const db = getDb();
-  const rows = await db
-    .select({
-      provider: patientAttachments.storageProvider,
-      usedBytes: sql<string>`coalesce(sum(${patientAttachments.sizeBytes}), 0)::text`,
-      fileCount: sql<number>`count(*)::int`,
-    })
-    .from(patientAttachments)
-    .groupBy(patientAttachments.storageProvider);
+  const [rows, driveCountRows] = await Promise.all([
+    db
+      .select({
+        provider: patientAttachments.storageProvider,
+        usedBytes: sql<string>`coalesce(sum(${patientAttachments.sizeBytes}), 0)::text`,
+        fileCount: sql<number>`count(*)::int`,
+      })
+      .from(patientAttachments)
+      .groupBy(patientAttachments.storageProvider),
+    db
+      .select({
+        connectedUsers: sql<number>`count(*)::int`,
+      })
+      .from(userGoogleDriveAccounts),
+  ]);
 
   const usageMap = new Map(
     rows.map((r) => [
@@ -284,14 +300,22 @@ export async function getStoragePoolUsage(): Promise<{
   });
 
   const configuredProviders = providers.filter((p) => p.configured);
-  const totalUsedBytes = providers.reduce((sum, p) => sum + p.usedBytes, 0);
+  const driveStat = usageMap.get("google_drive") ?? { usedBytes: 0, fileCount: 0 };
+  const googleDrive = {
+    usedBytes: driveStat.usedBytes,
+    fileCount: driveStat.fileCount,
+    connectedUsers: driveCountRows[0]?.connectedUsers ?? 0,
+  };
+  const totalUsedBytes =
+    providers.reduce((sum, p) => sum + p.usedBytes, 0) + googleDrive.usedBytes;
   const totalCapBytes = configuredProviders.reduce(
     (sum, p) => sum + p.capBytes,
     0
   );
-  const totalFiles = providers.reduce((sum, p) => sum + p.fileCount, 0);
+  const totalFiles =
+    providers.reduce((sum, p) => sum + p.fileCount, 0) + googleDrive.fileCount;
 
-  return { providers, totalUsedBytes, totalCapBytes, totalFiles };
+  return { providers, googleDrive, totalUsedBytes, totalCapBytes, totalFiles };
 }
 
 export async function selectProviderForUpload(
