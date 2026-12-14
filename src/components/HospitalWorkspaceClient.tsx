@@ -10,13 +10,18 @@ import {
   LayoutGrid,
   List,
   Plus,
+  Printer,
   Search,
   Trash2,
   UserRound,
+  Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import type { CaseStatus } from "@/db/schema";
 import {
+  CASE_STATUS_META,
+  CASE_STATUS_OPTIONS,
   formatDoctorCaseRole,
   FUNDING_LABELS,
   FUNDING_OPTIONS,
@@ -25,26 +30,32 @@ import type { PatientSummary } from "@/lib/patients-query";
 import { computeReadiness, isEchoRequired } from "@/lib/readiness";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
-import { GoogleDriveConnectBanner } from "@/components/GoogleDriveConnectBanner";
 import { HospitalLocationLink } from "@/components/HospitalLocationLink";
+import { UserAvatar } from "@/components/UserAvatar";
 
 export function HospitalWorkspaceClient({
   hospitalId,
   hospitalSlug,
   hospitalName,
   hospitalLocation,
+  canManageTrash = false,
   initialPatients,
 }: {
   hospitalId: string;
   hospitalSlug: string;
   hospitalName: string;
   hospitalLocation: string | null;
+  canManageTrash?: boolean;
   initialPatients: PatientSummary[];
 }) {
   const [patients, setPatients] = useState<PatientSummary[]>(initialPatients);
   const [loading, setLoading] = useState(false);
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<"" | "ready" | "pending">("");
+  const [caseStatusFilter, setCaseStatusFilter] = useState<CaseStatus | "">("");
+  const [sortBy, setSortBy] = useState<
+    "updated" | "or_date" | "admission" | "name"
+  >("updated");
   const [funding, setFunding] = useState("");
   const [echoAlertOnly, setEchoAlertOnly] = useState(false);
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
@@ -130,8 +141,11 @@ export function HospitalWorkspaceClient({
   }, [patients]);
 
   const visiblePatients = useMemo(() => {
-    return patients.filter((p) => {
+    const filtered = patients.filter((p) => {
       if (echoAlertOnly && !(isEchoRequired(p.age) && !p.echoPerformed)) {
+        return false;
+      }
+      if (caseStatusFilter && p.caseStatus !== caseStatusFilter) {
         return false;
       }
       if (statusFilter) {
@@ -141,13 +155,34 @@ export function HospitalWorkspaceClient({
       }
       return true;
     });
-  }, [patients, statusFilter, echoAlertOnly]);
 
-  const hasActiveFilters = Boolean(q.trim() || statusFilter || funding || echoAlertOnly);
+    if (sortBy === "updated") return filtered;
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "name") {
+        return a.patientName.localeCompare(b.patientName);
+      }
+      if (sortBy === "or_date") {
+        const aDate = a.scheduledSurgeryDate || "9999-12-31";
+        const bDate = b.scheduledSurgeryDate || "9999-12-31";
+        return aDate.localeCompare(bDate);
+      }
+      // admission (newest first)
+      const aAdm = a.dateOfAdmission || "";
+      const bAdm = b.dateOfAdmission || "";
+      return bAdm.localeCompare(aAdm);
+    });
+  }, [patients, statusFilter, caseStatusFilter, echoAlertOnly, sortBy]);
+
+  const hasActiveFilters = Boolean(
+    q.trim() || statusFilter || caseStatusFilter || funding || echoAlertOnly || sortBy !== "updated"
+  );
 
   function clearAllFilters() {
     setQ("");
     setStatusFilter("");
+    setCaseStatusFilter("");
+    setSortBy("updated");
     setFunding("");
     setEchoAlertOnly(false);
   }
@@ -174,7 +209,6 @@ export function HospitalWorkspaceClient({
 
   return (
     <div className="space-y-4">
-      <GoogleDriveConnectBanner />
       {/* Minimal Header matching Admin Dashboard */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center justify-between gap-3 min-w-0">
@@ -186,12 +220,30 @@ export function HospitalWorkspaceClient({
               <HospitalLocationLink location={hospitalLocation} className="mt-0.5" />
             )}
           </div>
-          <Link
-            href={`/hospitals/${hospitalSlug}/patients/new`}
-            className="sm:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add Patient
-          </Link>
+          <div className="sm:hidden flex items-center gap-1.5 shrink-0">
+            <Link
+              href={`/hospitals/${hospitalSlug}/team`}
+              title="Hospital Team Directory"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition whitespace-nowrap"
+            >
+              <Users className="w-3.5 h-3.5 text-[#16325c]" /> Team
+            </Link>
+            {canManageTrash && (
+              <Link
+                href={`/hospitals/${hospitalSlug}/trash`}
+                title="Recently Deleted Patients"
+                className="inline-flex items-center justify-center p-1.5 rounded-xl bg-white hover:bg-red-50 text-slate-600 hover:text-red-700 border border-slate-200 transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </Link>
+            )}
+            <Link
+              href={`/hospitals/${hospitalSlug}/patients/new`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Patient
+            </Link>
+          </div>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -262,6 +314,24 @@ export function HospitalWorkspaceClient({
           </div>
 
           <Link
+            href={`/hospitals/${hospitalSlug}/team`}
+            title="Hospital Team Directory"
+            className="hidden sm:inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-semibold shadow-xs transition whitespace-nowrap"
+          >
+            <Users className="w-4 h-4 text-[#16325c] shrink-0" /> Team
+          </Link>
+
+          {canManageTrash && (
+            <Link
+              href={`/hospitals/${hospitalSlug}/trash`}
+              title="Recently Deleted Patients"
+              className="hidden sm:inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-red-50 text-slate-700 hover:text-red-700 border border-slate-200 text-sm font-semibold shadow-xs transition whitespace-nowrap"
+            >
+              <Trash2 className="w-4 h-4 shrink-0" /> Trash
+            </Link>
+          )}
+
+          <Link
             href={`/hospitals/${hospitalSlug}/patients/new`}
             className="hidden sm:inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-sm font-semibold shadow-xs transition whitespace-nowrap"
           >
@@ -294,12 +364,26 @@ export function HospitalWorkspaceClient({
           )}
         </div>
 
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+          <CustomSelect
+            value={caseStatusFilter}
+            onChange={(v) => setCaseStatusFilter(v as CaseStatus | "")}
+            placeholder="All Statuses"
+            className="flex-1 min-w-[130px] sm:w-44 sm:flex-none"
+            options={[
+              { value: "", label: "All Statuses" },
+              ...CASE_STATUS_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+              })),
+            ]}
+          />
+
           <CustomSelect
             value={funding}
             onChange={setFunding}
             placeholder="All Funding"
-            className="flex-1 min-w-0 sm:w-52 sm:flex-none"
+            className="flex-1 min-w-[130px] sm:w-44 sm:flex-none"
             options={[
               { value: "", label: "All Funding" },
               ...FUNDING_OPTIONS.map((opt) => ({
@@ -307,6 +391,21 @@ export function HospitalWorkspaceClient({
                 label: opt.label,
                 sublabel: opt.arabic,
               })),
+            ]}
+          />
+
+          <CustomSelect
+            value={sortBy}
+            onChange={(v) =>
+              setSortBy(v as "updated" | "or_date" | "admission" | "name")
+            }
+            placeholder="Sort"
+            className="flex-1 min-w-[130px] sm:w-40 sm:flex-none"
+            options={[
+              { value: "updated", label: "Recently Updated" },
+              { value: "or_date", label: "Scheduled OR Date" },
+              { value: "admission", label: "Admission Date" },
+              { value: "name", label: "Name (A–Z)" },
             ]}
           />
 
@@ -437,6 +536,20 @@ export function HospitalWorkspaceClient({
                             • Echo Req
                           </span>
                         )}
+                        {p.caseStatus && p.caseStatus !== "PRE_OP" && (
+                          <span
+                            className={`text-[10px] font-semibold px-1.5 py-0.2 rounded-full border ${
+                              CASE_STATUS_META[p.caseStatus]?.badgeClass ?? ""
+                            }`}
+                          >
+                            {CASE_STATUS_META[p.caseStatus]?.label}
+                          </span>
+                        )}
+                        {p.scheduledSurgeryDate && (
+                          <span className="text-[11px] text-sky-700 font-medium">
+                            • OR {p.scheduledSurgeryDate}
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="py-3 px-4 max-w-xs">
@@ -546,6 +659,20 @@ export function HospitalWorkspaceClient({
                         {p.limbDominance === "RIGHT" ? "Right" : "Left"}
                       </span>
                     )}
+                    {p.caseStatus && p.caseStatus !== "PRE_OP" && (
+                      <span
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
+                          CASE_STATUS_META[p.caseStatus]?.badgeClass ?? ""
+                        }`}
+                      >
+                        {CASE_STATUS_META[p.caseStatus]?.label}
+                      </span>
+                    )}
+                    {p.scheduledSurgeryDate && (
+                      <span className="text-xs px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 font-semibold">
+                        OR: {p.scheduledSurgeryDate}
+                      </span>
+                    )}
                   </div>
 
                   {p.fractureDescription && (
@@ -633,29 +760,46 @@ export function HospitalWorkspaceClient({
                       </div>
                     </div>
 
-                    <div className="text-xs text-slate-500 sm:text-right border-l border-slate-100 pl-3">
-                      <div className="truncate max-w-[160px] font-medium text-slate-700">
-                        {p.createdByName}
+                    <div className="flex items-center gap-2.5 border-l border-slate-100 pl-3">
+                      <UserAvatar
+                        fullName={p.createdByName}
+                        avatarUrl={p.createdByAvatarUrl}
+                        avatarColor={p.createdByAvatarColor}
+                        className="w-7 h-7 rounded-lg text-[10px]"
+                      />
+                      <div className="text-xs text-slate-500">
+                        <div className="truncate max-w-[150px] font-medium text-slate-700">
+                          {p.createdByName}
+                        </div>
+                        {formatDoctorCaseRole(p.doctorRole, p.doctorRoleOther) && (
+                          <div className="text-[11px] text-[#16325c] font-semibold truncate max-w-[150px]">
+                            {formatDoctorCaseRole(p.doctorRole, p.doctorRoleOther)}
+                          </div>
+                        )}
+                        {p.dateOfAdmission && (
+                          <div className="font-mono text-[11px]">
+                            Adm: {p.dateOfAdmission}
+                          </div>
+                        )}
                       </div>
-                      {formatDoctorCaseRole(p.doctorRole, p.doctorRoleOther) && (
-                        <div className="text-[11px] text-[#16325c] font-semibold truncate max-w-[160px]">
-                          {formatDoctorCaseRole(p.doctorRole, p.doctorRoleOther)}
-                        </div>
-                      )}
-                      {p.dateOfAdmission && (
-                        <div className="font-mono text-[11px]">
-                          Adm: {p.dateOfAdmission}
-                        </div>
-                      )}
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2">
+                  <div className="flex items-center justify-end gap-1.5">
                     <Link
                       href={`/hospitals/${hospitalSlug}/patients/${p.slug || p.id}`}
                       className="flex-1 sm:flex-none text-center px-3.5 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition shadow-2xs"
                     >
                       Open Profile
+                    </Link>
+                    <Link
+                      href={`/hospitals/${hospitalSlug}/patients/${p.slug || p.id}/print`}
+                      target="_blank"
+                      className="p-2 rounded-xl text-slate-500 hover:text-[#16325c] hover:bg-slate-100 transition"
+                      title="Print Pre-Op Paper PDF"
+                      aria-label="Print Pre-Op Paper PDF"
+                    >
+                      <Printer className="w-4 h-4" />
                     </Link>
                     <button
                       type="button"

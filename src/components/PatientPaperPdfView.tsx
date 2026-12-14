@@ -11,7 +11,11 @@ import {
   Printer,
 } from "lucide-react";
 import type { AttachmentCategory } from "@/db/schema";
-import { formatDoctorCaseRole, FUNDING_OPTIONS } from "@/lib/constants";
+import {
+  CASE_STATUS_META,
+  formatDoctorCaseRole,
+  FUNDING_OPTIONS,
+} from "@/lib/constants";
 import type { PatientFormData } from "@/components/PatientFormClient";
 import { isLocationUrl } from "@/components/HospitalLocationLink";
 import { computeReadiness } from "@/lib/readiness";
@@ -93,6 +97,36 @@ function DottedField({
   );
 }
 
+function formatAttachmentChipLabel(
+  att: PaperAttachmentItem,
+  index: number
+): string {
+  const num = index + 1;
+  const isVideo = att.mimeType.startsWith("video/");
+  const isPdf = att.mimeType === "application/pdf";
+
+  switch (att.category) {
+    case "LAB":
+      return isPdf ? `Lab PDF ${num}` : `Lab ${num}`;
+    case "PRE_XRAY":
+    case "POST_XRAY":
+    case "FOLLOWUP_XRAY":
+      return isVideo ? `X-Ray Video ${num}` : `X-Ray ${num}`;
+    case "CT_VIDEO":
+      return isVideo
+        ? `CT Video ${num}`
+        : isPdf
+        ? `CT Report ${num}`
+        : `CT Image ${num}`;
+    case "ECG":
+      return isPdf ? `ECG PDF ${num}` : `ECG ${num}`;
+    case "ECHO":
+      return isPdf ? `Echo PDF ${num}` : `Echo ${num}`;
+    default:
+      return `File ${num}`;
+  }
+}
+
 function InlineAttachmentLinks({
   items,
 }: {
@@ -117,7 +151,8 @@ function InlineAttachmentLinks({
             href={att.permanentUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-300 bg-sky-50/80 text-[#16325c] hover:bg-sky-100 text-[10px] font-semibold underline decoration-sky-400 underline-offset-2"
+            title={att.fileName || undefined}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-300 bg-sky-50/80 text-[#16325c] hover:bg-sky-100 text-[10px] font-semibold underline decoration-sky-400 underline-offset-2 whitespace-nowrap"
           >
             {isImage ? (
               <ImageIcon className="w-2.5 h-2.5 shrink-0 text-sky-700" />
@@ -126,9 +161,7 @@ function InlineAttachmentLinks({
             ) : (
               <FileText className="w-2.5 h-2.5 shrink-0 text-red-700" />
             )}
-            <span className="max-w-[170px] truncate">
-              {att.fileName || `File ${idx + 1}`}
-            </span>
+            <span>{formatAttachmentChipLabel(att, idx)}</span>
             <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-70" />
           </a>
         );
@@ -272,41 +305,41 @@ export function PatientPaperPdfView({
       `}</style>
 
       {/* Top Action Bar (Hidden in PDF) */}
-      <div className="max-w-[210mm] mx-auto mb-4 bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3 no-print">
-        <div className="flex items-center gap-3">
+      <div className="max-w-[210mm] mx-auto mb-4 bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-2.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-2.5 no-print">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={handleClose}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16325c] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16325c] hover:underline cursor-pointer shrink-0"
             title="Close this tab and return to the patient profile"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Close
           </button>
-          <span className="text-slate-300">|</span>
-          <span className="text-xs text-slate-600 hidden sm:inline">
-            All attachments are embedded as{" "}
+          <span className="text-slate-300 hidden sm:inline">|</span>
+          <span className="text-xs text-slate-600 hidden sm:inline truncate">
+            Attachments embedded as{" "}
             <strong className="text-[#16325c]">clickable PDF links</strong>
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           {attachments.length > 0 && (
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none whitespace-nowrap">
               <input
                 type="checkbox"
                 checked={includeMediaAppendix}
                 onChange={(e) => setIncludeMediaAppendix(e.target.checked)}
                 className="accent-[#16325c] w-3.5 h-3.5"
               />
-              Include Visual Appendix ({attachments.length})
+              Visual Appendix ({attachments.length})
             </label>
           )}
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold shadow-xs transition cursor-pointer whitespace-nowrap"
           >
-            <Printer className="w-4 h-4" /> Save / Print Paper PDF
+            <Printer className="w-3.5 h-3.5" /> Save / Print Paper PDF
           </button>
         </div>
       </div>
@@ -362,38 +395,55 @@ export function PatientPaperPdfView({
 
           {/* OR Readiness (same rules as the workspace list and profile) */}
           <div
-            className={`paper-section rounded-md border-l-4 border px-3.5 py-2 text-[11px] ${
+            className={`paper-section rounded-md border-l-4 border px-3.5 py-2 text-[11px] flex items-center justify-between gap-3 ${
               readiness.ready
                 ? "border-emerald-600 bg-emerald-50 text-emerald-900"
                 : "border-amber-500 bg-amber-50 text-amber-900"
             }`}
           >
-            {readiness.ready ? (
-              <div className="flex items-center gap-1.5 font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                READY FOR OR
-                <span className="font-normal">
-                  — all {readiness.total} pre-op checks complete
-                </span>
-              </div>
-            ) : (
-              <div className="leading-relaxed">
-                <span className="font-bold">
-                  ⚠ NOT READY FOR OR ({readiness.done}/{readiness.total} checks
-                  complete):
-                </span>{" "}
-                {readiness.missing.map((item, i) => (
-                  <span key={item.id}>
-                    {i > 0 && " · "}
-                    <span
-                      className={
-                        item.id === "echo" ? "font-semibold text-red-700" : ""
-                      }
-                    >
-                      {item.message}
-                    </span>
+            <div className="min-w-0 flex-1">
+              {readiness.ready ? (
+                <div className="flex items-center gap-1.5 font-bold">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  READY FOR OR
+                  <span className="font-normal">
+                    — all {readiness.total} pre-op checks complete
                   </span>
-                ))}
+                </div>
+              ) : (
+                <div className="leading-relaxed">
+                  <span className="font-bold">
+                    ⚠ NOT READY FOR OR ({readiness.done}/{readiness.total} checks
+                    complete):
+                  </span>{" "}
+                  {readiness.missing.map((item, i) => (
+                    <span key={item.id}>
+                      {i > 0 && " · "}
+                      <span
+                        className={
+                          item.id === "echo" ? "font-semibold text-red-700" : ""
+                        }
+                      >
+                        {item.message}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            {(patient.scheduledSurgeryDate ||
+              (patient.caseStatus && patient.caseStatus !== "PRE_OP")) && (
+              <div className="flex items-center gap-1.5 shrink-0 text-[10px] font-bold">
+                {patient.caseStatus && patient.caseStatus !== "PRE_OP" && (
+                  <span className="px-2 py-0.5 rounded bg-white/80 border border-current/25">
+                    {CASE_STATUS_META[patient.caseStatus]?.label}
+                  </span>
+                )}
+                {patient.scheduledSurgeryDate && (
+                  <span className="px-2 py-0.5 rounded bg-[#16325c] text-white font-mono">
+                    OR: {patient.scheduledSurgeryDate}
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -563,34 +613,42 @@ export function PatientPaperPdfView({
                   (Click any link to open X-rays / CT videos)
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                <div className="space-y-1">
                   <Checkbox
                     checked={patient.preReductionXrayReviewed}
                     label="Pre-Reduction X-Ray Reviewed"
                   />
-                  <InlineAttachmentLinks items={byCategory("PRE_XRAY")} />
+                  <div className="pl-5 flex flex-wrap items-center gap-1.5">
+                    <InlineAttachmentLinks items={byCategory("PRE_XRAY")} />
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="space-y-1">
                   <Checkbox
                     checked={patient.postReductionXrayReviewed}
                     label="Post-Reduction X-Ray Reviewed"
                   />
-                  <InlineAttachmentLinks items={byCategory("POST_XRAY")} />
+                  <div className="pl-5 flex flex-wrap items-center gap-1.5">
+                    <InlineAttachmentLinks items={byCategory("POST_XRAY")} />
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="space-y-1">
                   <Checkbox
                     checked={patient.followupXrayReviewed}
                     label="New / Follow-up X-Ray Reviewed"
                   />
-                  <InlineAttachmentLinks items={byCategory("FOLLOWUP_XRAY")} />
+                  <div className="pl-5 flex flex-wrap items-center gap-1.5">
+                    <InlineAttachmentLinks items={byCategory("FOLLOWUP_XRAY")} />
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="space-y-1">
                   <Checkbox
                     checked={patient.ctScanEvaluated}
                     label="CT Scan Performed / Evaluated"
                   />
-                  <InlineAttachmentLinks items={byCategory("CT_VIDEO")} />
+                  <div className="pl-5 flex flex-wrap items-center gap-1.5">
+                    <InlineAttachmentLinks items={byCategory("CT_VIDEO")} />
+                  </div>
                 </div>
               </div>
 

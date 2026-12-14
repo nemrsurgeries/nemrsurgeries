@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Lock, Save } from "lucide-react";
 import { toast } from "sonner";
+import type { DoctorCaseRole } from "@/db/schema";
 import {
   DemographicsFields,
   FormSection,
@@ -50,14 +51,19 @@ export function QuickAddPatientClient({
   hospitalId,
   hospitalSlug,
   hospitalName,
+  defaultDoctorRole = "",
 }: {
   hospitalId: string;
   hospitalSlug: string;
   hospitalName: string;
+  defaultDoctorRole?: DoctorCaseRole | "";
 }) {
   const router = useRouter();
   const nameRef = useRef<HTMLInputElement>(null);
-  const [values, setValues] = useState<QuickAddValues>(EMPTY);
+  const [values, setValues] = useState<QuickAddValues>(() => ({
+    ...EMPTY,
+    doctorRole: defaultDoctorRole,
+  }));
   const [errors, setErrors] = useState<DemographicsErrors>({});
   const [saving, setSaving] = useState(false);
 

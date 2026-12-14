@@ -7,10 +7,40 @@ import { getCurrentUser, revokeAllUserSessions } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { writeAuditLog } from "@/lib/audit";
 
+const ALLOWED_AVATAR_PREFIXES = [
+  "data:image/jpeg;base64,",
+  "data:image/png;base64,",
+  "data:image/webp;base64,",
+];
+
 const updateUserSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
   password: z.string().min(6).max(128).optional(),
   isActive: z.boolean().optional(),
+  title: z.string().trim().max(80).optional().nullable(),
+  subspecialty: z.string().trim().max(120).optional().nullable(),
+  phone: z.string().trim().max(40).optional().nullable(),
+  email: z.string().trim().max(160).optional().nullable(),
+  defaultDoctorRole: z
+    .enum([
+      "MAIN_SURGEON",
+      "FIRST_ASSISTANT",
+      "SECOND_ASSISTANT",
+      "RESIDENT",
+      "CONSULTANT",
+      "OTHER",
+    ])
+    .optional()
+    .nullable(),
+  avatarUrl: z
+    .string()
+    .max(350_000, "Profile photo is too large")
+    .refine(
+      (val) => !val || ALLOWED_AVATAR_PREFIXES.some((p) => val.startsWith(p)),
+      { message: "Only JPEG, PNG, and WebP profile photos are supported" }
+    )
+    .optional()
+    .nullable(),
 });
 
 export async function PATCH(
@@ -55,6 +85,15 @@ export async function PATCH(
   };
   if (parsed.data.fullName !== undefined) updates.fullName = parsed.data.fullName;
   if (parsed.data.isActive !== undefined) updates.isActive = parsed.data.isActive;
+  if (parsed.data.title !== undefined) updates.title = parsed.data.title || null;
+  if (parsed.data.subspecialty !== undefined)
+    updates.subspecialty = parsed.data.subspecialty || null;
+  if (parsed.data.phone !== undefined) updates.phone = parsed.data.phone || null;
+  if (parsed.data.email !== undefined) updates.email = parsed.data.email || null;
+  if (parsed.data.defaultDoctorRole !== undefined)
+    updates.defaultDoctorRole = parsed.data.defaultDoctorRole || null;
+  if (parsed.data.avatarUrl !== undefined)
+    updates.avatarUrl = parsed.data.avatarUrl || null;
   if (parsed.data.password !== undefined) {
     updates.passwordHash = hashPassword(parsed.data.password);
   }
@@ -69,6 +108,13 @@ export async function PATCH(
       fullName: users.fullName,
       isSuperAdmin: users.isSuperAdmin,
       isActive: users.isActive,
+      title: users.title,
+      subspecialty: users.subspecialty,
+      phone: users.phone,
+      email: users.email,
+      defaultDoctorRole: users.defaultDoctorRole,
+      avatarColor: users.avatarColor,
+      avatarUrl: users.avatarUrl,
     });
 
   // Instantly revoke active sessions if deactivated or password reset (except self)

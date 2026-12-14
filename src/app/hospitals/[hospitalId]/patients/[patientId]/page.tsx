@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { patientAttachments, users } from "@/db/schema";
+import { auditLogs, patientAttachments, patientNotes, users } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
 import { buildAttachmentOpenPath } from "@/lib/pdf-link";
 import { resolveHospital, resolvePatient } from "@/lib/slugs";
@@ -10,6 +10,7 @@ import {
   PatientFormClient,
   type PatientFormData,
 } from "@/components/PatientFormClient";
+import { PatientCollaborationPanel } from "@/components/PatientCollaborationPanel";
 
 export default async function PatientDetailPage(props: {
   params: Promise<{ hospitalId: string; patientId: string }>;
@@ -28,16 +29,57 @@ export default async function PatientDetailPage(props: {
   if (!patient) notFound();
 
   const db = getDb();
-  const rawAttachments = await db
-    .select()
-    .from(patientAttachments)
-    .where(
-      and(
-        eq(patientAttachments.patientId, patient.id),
-        eq(patientAttachments.hospitalId, hospital.id)
+  const [rawAttachments, rawNotes, rawActivity] = await Promise.all([
+    db
+      .select()
+      .from(patientAttachments)
+      .where(
+        and(
+          eq(patientAttachments.patientId, patient.id),
+          eq(patientAttachments.hospitalId, hospital.id)
+        )
       )
-    )
-    .orderBy(desc(patientAttachments.createdAt));
+      .orderBy(desc(patientAttachments.createdAt)),
+    db
+      .select({
+        id: patientNotes.id,
+        content: patientNotes.content,
+        createdAt: patientNotes.createdAt,
+        authorUserId: patientNotes.authorUserId,
+        authorName: users.fullName,
+        authorUsername: users.username,
+        authorTitle: users.title,
+        authorAvatarColor: users.avatarColor,
+        authorAvatarUrl: users.avatarUrl,
+      })
+      .from(patientNotes)
+      .leftJoin(users, eq(patientNotes.authorUserId, users.id))
+      .where(
+        and(
+          eq(patientNotes.patientId, patient.id),
+          eq(patientNotes.hospitalId, hospital.id)
+        )
+      )
+      .orderBy(desc(patientNotes.createdAt)),
+    db
+      .select({
+        id: auditLogs.id,
+        action: auditLogs.action,
+        entityType: auditLogs.entityType,
+        details: auditLogs.details,
+        createdAt: auditLogs.createdAt,
+        actorName: users.fullName,
+        actorTitle: users.title,
+        actorAvatarColor: users.avatarColor,
+      })
+      .from(auditLogs)
+      .leftJoin(users, eq(auditLogs.actorUserId, users.id))
+      .where(
+        and(eq(auditLogs.hospitalId, hospital.id), eq(auditLogs.entityId, patient.id))
+      )
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(50),
+  ]);
 
   const userIds = Array.from(
     new Set(
@@ -106,6 +148,8 @@ export default async function PatientDetailPage(props: {
     echoPerformed: patient.echoPerformed,
     anestheticClearance: patient.anestheticClearance ?? "",
     fundingStatus: patient.fundingStatus ?? "",
+    caseStatus: patient.caseStatus ?? "PRE_OP",
+    scheduledSurgeryDate: patient.scheduledSurgeryDate ?? "",
     caseSummary: patient.caseSummary ?? "",
     createdByName: creatorName,
     updatedByName: updaterName,
@@ -127,6 +171,36 @@ export default async function PatientDetailPage(props: {
           hospitalName={hospital.name}
           initialData={initialData}
           initialAttachments={attachments}
+        />
+
+        <PatientCollaborationPanel
+          hospitalId={hospital.id}
+          patientId={patient.id}
+          currentUserId={user.id}
+          canModerateNotes={
+            access.role === "SUPERVISOR" || access.role === "SUPER_ADMIN"
+          }
+          initialNotes={rawNotes.map((n) => ({
+            id: n.id,
+            content: n.content,
+            createdAt: n.createdAt.toISOString(),
+            authorUserId: n.authorUserId,
+            authorName: n.authorName ?? "Unknown",
+            authorUsername: n.authorUsername ?? "",
+            authorTitle: n.authorTitle ?? null,
+            authorAvatarColor: n.authorAvatarColor ?? null,
+            authorAvatarUrl: n.authorAvatarUrl ?? null,
+          }))}
+          initialActivity={rawActivity.map((a) => ({
+            id: a.id,
+            action: a.action,
+            entityType: a.entityType,
+            details: a.details ?? {},
+            createdAt: a.createdAt.toISOString(),
+            actorName: a.actorName ?? "System",
+            actorTitle: a.actorTitle ?? null,
+            actorAvatarColor: a.actorAvatarColor ?? null,
+          }))}
         />
       </main>
     </div>

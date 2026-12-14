@@ -50,6 +50,70 @@ export const patientPayloadSchema = z.object({
     ])
     .optional()
     .nullable(),
+  caseStatus: z
+    .enum(["PRE_OP", "READY_FOR_OR", "OPERATED", "DISCHARGED", "CANCELLED"])
+    .optional()
+    .default("PRE_OP"),
+  scheduledSurgeryDate: z.string().trim().max(40).optional().nullable(),
 
   caseSummary: z.string().trim().max(5000).optional().nullable(),
 });
+
+export const patientNoteSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, "Note cannot be empty")
+    .max(2000, "Note is too long (max 2000 characters)"),
+});
+
+export const updateProfileSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(120),
+  title: z.string().trim().max(80).optional().nullable(),
+  subspecialty: z.string().trim().max(120).optional().nullable(),
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), {
+      message: "Please enter a valid email address",
+    })
+    .optional()
+    .nullable(),
+  phone: z.string().trim().max(40).optional().nullable(),
+  bio: z.string().trim().max(500).optional().nullable(),
+  defaultDoctorRole: z
+    .enum([
+      "MAIN_SURGEON",
+      "FIRST_ASSISTANT",
+      "SECOND_ASSISTANT",
+      "RESIDENT",
+      "CONSULTANT",
+      "OTHER",
+    ])
+    .optional()
+    .nullable(),
+  avatarColor: z
+    .enum(["navy", "sky", "teal", "emerald", "indigo", "violet", "amber", "rose"])
+    .optional()
+    .nullable(),
+});
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Current password is required"),
+    newPassword: z
+      .string()
+      .min(8, "New password must be at least 8 characters")
+      .max(128, "Password is too long"),
+    confirmPassword: z.string().min(1, "Please confirm your new password"),
+    signOutOtherDevices: z.boolean().optional().default(true),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "New password and confirmation do not match",
+    path: ["confirmPassword"],
+  })
+  .refine((data) => data.currentPassword !== data.newPassword, {
+    message: "New password must be different from your current password",
+    path: ["newPassword"],
+  });

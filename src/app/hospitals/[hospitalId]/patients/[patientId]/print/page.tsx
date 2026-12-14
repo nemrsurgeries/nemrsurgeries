@@ -124,6 +124,8 @@ export default async function PatientPaperPdfPage(props: {
     echoPerformed: patient.echoPerformed,
     anestheticClearance: patient.anestheticClearance ?? "",
     fundingStatus: patient.fundingStatus ?? "",
+    caseStatus: patient.caseStatus ?? "PRE_OP",
+    scheduledSurgeryDate: patient.scheduledSurgeryDate ?? "",
     caseSummary: patient.caseSummary ?? "",
     createdByName: patient.createdBy
       ? userNameMap.get(patient.createdBy) ?? "Unknown"

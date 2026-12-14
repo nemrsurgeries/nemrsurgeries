@@ -29,6 +29,7 @@ export default async function NewPatientPage(props: {
           hospitalId={hospital.id}
           hospitalSlug={hospital.slug || hospital.id}
           hospitalName={hospital.name}
+          defaultDoctorRole={user.defaultDoctorRole ?? ""}
         />
       </main>
     </div>

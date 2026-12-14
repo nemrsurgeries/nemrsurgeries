@@ -1,5 +1,6 @@
 import type {
   AttachmentCategory,
+  CaseStatus,
   DoctorCaseRole,
   FundingStatus,
 } from "@/db/schema";
@@ -100,3 +101,95 @@ export function formatDoctorCaseRole(
   }
   return DOCTOR_CASE_ROLE_LABELS[role] ?? null;
 }
+
+export const DOCTOR_TITLE_OPTIONS = [
+  "Professor",
+  "Consultant",
+  "Specialist",
+  "Fellow",
+  "Senior Resident",
+  "Resident",
+  "House Officer",
+] as const;
+
+export const ORTHOPEDIC_SUBSPECIALTY_OPTIONS = [
+  "General Orthopedics",
+  "Orthopedic Trauma",
+  "Arthroplasty & Joint Reconstruction",
+  "Spine Surgery",
+  "Sports Medicine & Arthroscopy",
+  "Hand & Upper Limb",
+  "Foot & Ankle",
+  "Pediatric Orthopedics",
+  "Limb Reconstruction & Deformity",
+  "Orthopedic Oncology",
+] as const;
+
+export const AVATAR_COLOR_OPTIONS = [
+  { id: "navy", label: "Medical Navy", bg: "bg-[#16325c]", hex: "#16325c" },
+  { id: "sky", label: "Clinical Sky", bg: "bg-sky-600", hex: "#0284c7" },
+  { id: "teal", label: "Surgical Teal", bg: "bg-teal-600", hex: "#0d9488" },
+  { id: "emerald", label: "Emerald", bg: "bg-emerald-600", hex: "#059669" },
+  { id: "indigo", label: "Indigo", bg: "bg-indigo-600", hex: "#4f46e5" },
+  { id: "violet", label: "Violet", bg: "bg-violet-600", hex: "#7c3aed" },
+  { id: "amber", label: "Amber", bg: "bg-amber-600", hex: "#d97706" },
+  { id: "rose", label: "Rose", bg: "bg-rose-600", hex: "#e11d48" },
+] as const;
+
+export function getAvatarColorHex(colorId?: string | null): string {
+  const match = AVATAR_COLOR_OPTIONS.find((c) => c.id === colorId);
+  return match?.hex ?? "#0284c7";
+}
+
+export function getUserInitials(fullName?: string | null, username?: string | null): string {
+  const source = (fullName || username || "?").trim();
+  const cleaned = source.replace(/^(dr\.?|prof\.?)\s+/i, "").trim() || source;
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
+
+export const CASE_STATUS_OPTIONS: {
+  value: CaseStatus;
+  label: string;
+  badgeClass: string;
+}[] = [
+  {
+    value: "PRE_OP",
+    label: "Pre-Op Prep",
+    badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
+  },
+  {
+    value: "READY_FOR_OR",
+    label: "Scheduled / Ready for OR",
+    badgeClass: "bg-sky-50 text-sky-800 border-sky-200",
+  },
+  {
+    value: "OPERATED",
+    label: "Operated",
+    badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  },
+  {
+    value: "DISCHARGED",
+    label: "Discharged",
+    badgeClass: "bg-indigo-50 text-indigo-800 border-indigo-200",
+  },
+  {
+    value: "CANCELLED",
+    label: "Cancelled / Postponed",
+    badgeClass: "bg-red-50 text-red-700 border-red-200",
+  },
+];
+
+export const CASE_STATUS_META: Record<
+  CaseStatus,
+  { label: string; badgeClass: string }
+> = CASE_STATUS_OPTIONS.reduce(
+  (acc, item) => {
+    acc[item.value] = { label: item.label, badgeClass: item.badgeClass };
+    return acc;
+  },
+  {} as Record<CaseStatus, { label: string; badgeClass: string }>
+);

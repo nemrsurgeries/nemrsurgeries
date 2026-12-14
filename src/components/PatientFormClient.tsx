@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import type {
   AnestheticClearance,
   AttachmentCategory,
+  CaseStatus,
   DiabetesStatus,
   DoctorCaseRole,
   EcgStatus,
@@ -23,6 +24,7 @@ import type {
   LimbDominance,
 } from "@/db/schema";
 import {
+  CASE_STATUS_OPTIONS,
   FUNDING_OPTIONS,
   VIROLOGY_OPTIONS,
 } from "@/lib/constants";
@@ -76,6 +78,8 @@ export interface PatientFormData {
 
   anestheticClearance: AnestheticClearance | "";
   fundingStatus: FundingStatus | "";
+  caseStatus: CaseStatus;
+  scheduledSurgeryDate: string;
 
   caseSummary: string;
 
@@ -290,6 +294,8 @@ export function PatientFormClient({
 
         anestheticClearance: form.anestheticClearance || null,
         fundingStatus: form.fundingStatus || null,
+        caseStatus: form.caseStatus,
+        scheduledSurgeryDate: form.scheduledSurgeryDate || null,
         caseSummary: form.caseSummary || null,
       };
 
@@ -855,6 +861,39 @@ export function PatientFormClient({
                   </span>
                 </label>
               ))}
+            </div>
+          </div>
+          <div className="md:col-span-2 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                Case Lifecycle Status
+              </label>
+              <select
+                value={form.caseStatus}
+                onChange={(e) =>
+                  setField("caseStatus", e.target.value as CaseStatus)
+                }
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+              >
+                {CASE_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                Scheduled OR / Surgery Date
+              </label>
+              <input
+                type="date"
+                value={form.scheduledSurgeryDate}
+                onChange={(e) =>
+                  setField("scheduledSurgeryDate", e.target.value)
+                }
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+              />
             </div>
           </div>
         </div>

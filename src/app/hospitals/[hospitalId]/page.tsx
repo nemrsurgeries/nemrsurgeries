@@ -33,6 +33,9 @@ export default async function HospitalDetailPage(props: {
           hospitalSlug={hospital.slug || hospital.id}
           hospitalName={hospital.name}
           hospitalLocation={hospital.location}
+          canManageTrash={
+            access.role === "SUPERVISOR" || access.role === "SUPER_ADMIN"
+          }
           initialPatients={initialPatients}
         />
       </main>

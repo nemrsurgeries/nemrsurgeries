@@ -1,12 +1,13 @@
 import { cache } from "react";
-import { cookies } from "next/headers";
-import { and, eq, gt } from "drizzle-orm";
+import { cookies, headers } from "next/headers";
+import { and, eq, gt, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   hospitalMemberships,
   hospitals,
   sessions,
   users,
+  type DoctorCaseRole,
   type HospitalRole,
 } from "@/db/schema";
 import { generateSessionToken, hashSessionToken } from "./password";
@@ -21,6 +22,15 @@ export interface AuthUser {
   fullName: string;
   isSuperAdmin: boolean;
   isActive: boolean;
+  title?: string | null;
+  subspecialty?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  bio?: string | null;
+  defaultDoctorRole?: DoctorCaseRole | null;
+  avatarColor?: string | null;
+  avatarUrl?: string | null;
+  createdAt?: Date;
 }
 
 export interface UserHospitalAccess {
@@ -38,9 +48,27 @@ export async function createSession(userId: string): Promise<void> {
   const tokenHash = hashSessionToken(rawToken);
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
 
+  let userAgent: string | null = null;
+  let ipAddress: string | null = null;
+  try {
+    const hdrs = await headers();
+    userAgent = hdrs.get("user-agent")?.slice(0, 300) ?? null;
+    const forwarded = hdrs.get("x-forwarded-for");
+    ipAddress =
+      (forwarded ? forwarded.split(",")[0]?.trim() : hdrs.get("x-real-ip"))?.slice(
+        0,
+        80
+      ) ?? null;
+  } catch {
+    // Ignore when called outside request context
+  }
+
   await db.insert(sessions).values({
     userId,
     tokenHash,
+    userAgent,
+    ipAddress,
+    lastUsedAt: new Date(),
     expiresAt,
   });
 
@@ -52,6 +80,13 @@ export async function createSession(userId: string): Promise<void> {
     path: "/",
     expires: expiresAt,
   });
+}
+
+export async function getCurrentSessionTokenHash(): Promise<string | null> {
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!rawToken) return null;
+  return hashSessionToken(rawToken);
 }
 
 export async function destroyCurrentSession(): Promise<void> {
@@ -75,6 +110,18 @@ export async function revokeAllUserSessions(userId: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.userId, userId));
 }
 
+export async function revokeOtherUserSessions(
+  userId: string,
+  currentTokenHash: string
+): Promise<number> {
+  const db = getDb();
+  const deleted = await db
+    .delete(sessions)
+    .where(and(eq(sessions.userId, userId), ne(sessions.tokenHash, currentTokenHash)))
+    .returning({ id: sessions.id });
+  return deleted.length;
+}
+
 export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const cookieStore = await cookies();
   const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
@@ -91,6 +138,15 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       fullName: users.fullName,
       isSuperAdmin: users.isSuperAdmin,
       isActive: users.isActive,
+      title: users.title,
+      subspecialty: users.subspecialty,
+      email: users.email,
+      phone: users.phone,
+      bio: users.bio,
+      defaultDoctorRole: users.defaultDoctorRole,
+      avatarColor: users.avatarColor,
+      avatarUrl: users.avatarUrl,
+      createdAt: users.createdAt,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))

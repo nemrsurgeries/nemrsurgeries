@@ -12,6 +12,22 @@ import { getCurrentUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { writeAuditLog } from "@/lib/audit";
 
+const ALLOWED_AVATAR_PREFIXES = [
+  "data:image/jpeg;base64,",
+  "data:image/png;base64,",
+  "data:image/webp;base64,",
+];
+
+const avatarUrlSchema = z
+  .string()
+  .max(350_000, "Profile photo is too large")
+  .refine(
+    (val) => !val || ALLOWED_AVATAR_PREFIXES.some((p) => val.startsWith(p)),
+    { message: "Only JPEG, PNG, and WebP profile photos are supported" }
+  )
+  .optional()
+  .nullable();
+
 const createUserSchema = z.object({
   username: z
     .string()
@@ -20,6 +36,11 @@ const createUserSchema = z.object({
     .max(100),
   fullName: z.string().trim().min(2, "Full name is required").max(120),
   password: z.string().min(6, "Password must be at least 6 characters").max(128),
+  title: z.string().trim().max(80).optional().nullable(),
+  subspecialty: z.string().trim().max(120).optional().nullable(),
+  phone: z.string().trim().max(40).optional().nullable(),
+  email: z.string().trim().max(160).optional().nullable(),
+  avatarUrl: avatarUrlSchema,
   assignments: z
     .array(
       z.object({
@@ -44,6 +65,13 @@ export async function GET() {
       fullName: users.fullName,
       isSuperAdmin: users.isSuperAdmin,
       isActive: users.isActive,
+      title: users.title,
+      subspecialty: users.subspecialty,
+      email: users.email,
+      phone: users.phone,
+      defaultDoctorRole: users.defaultDoctorRole,
+      avatarColor: users.avatarColor,
+      avatarUrl: users.avatarUrl,
       createdAt: users.createdAt,
     })
     .from(users)
@@ -124,6 +152,11 @@ export async function POST(request: Request) {
       username: normalizedUsername,
       fullName: parsed.data.fullName,
       passwordHash: hashPassword(parsed.data.password),
+      title: parsed.data.title || null,
+      subspecialty: parsed.data.subspecialty || null,
+      phone: parsed.data.phone || null,
+      email: parsed.data.email || null,
+      avatarUrl: parsed.data.avatarUrl || null,
       isSuperAdmin: false,
       isActive: true,
     })
@@ -133,6 +166,11 @@ export async function POST(request: Request) {
       fullName: users.fullName,
       isSuperAdmin: users.isSuperAdmin,
       isActive: users.isActive,
+      title: users.title,
+      subspecialty: users.subspecialty,
+      phone: users.phone,
+      email: users.email,
+      avatarUrl: users.avatarUrl,
       createdAt: users.createdAt,
     });
 

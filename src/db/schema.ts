@@ -17,6 +17,14 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   isSuperAdmin: boolean("is_super_admin").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
+  title: text("title"),
+  subspecialty: text("subspecialty"),
+  email: text("email"),
+  phone: text("phone"),
+  bio: text("bio"),
+  defaultDoctorRole: text("default_doctor_role").$type<DoctorCaseRole>(),
+  avatarColor: text("avatar_color"),
+  avatarUrl: text("avatar_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -29,6 +37,9 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     tokenHash: text("token_hash").notNull().unique(),
+    userAgent: text("user_agent"),
+    ipAddress: text("ip_address"),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).defaultNow().notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -88,6 +99,12 @@ export type DoctorCaseRole =
   | "RESIDENT"
   | "CONSULTANT"
   | "OTHER";
+export type CaseStatus =
+  | "PRE_OP"
+  | "READY_FOR_OR"
+  | "OPERATED"
+  | "DISCHARGED"
+  | "CANCELLED";
 
 export const patients = pgTable(
   "patients",
@@ -138,6 +155,8 @@ export const patients = pgTable(
     // 5. Anesthesia Fitness & Administrative Logistics
     anestheticClearance: text("anesthetic_clearance").$type<AnestheticClearance>(),
     fundingStatus: text("funding_status").$type<FundingStatus>(),
+    caseStatus: text("case_status").$type<CaseStatus>().notNull().default("PRE_OP"),
+    scheduledSurgeryDate: text("scheduled_surgery_date"),
 
     // 7. Case Summary
     caseSummary: text("case_summary"),
@@ -217,6 +236,28 @@ export const userGoogleDriveAccounts = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("user_google_drive_accounts_user_id_idx").on(table.userId)]
+);
+
+export const patientNotes = pgTable(
+  "patient_notes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id, { onDelete: "cascade" }),
+    hospitalId: uuid("hospital_id")
+      .notNull()
+      .references(() => hospitals.id, { onDelete: "cascade" }),
+    authorUserId: uuid("author_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("patient_notes_patient_id_idx").on(table.patientId),
+    index("patient_notes_hospital_id_idx").on(table.hospitalId),
+  ]
 );
 
 export const auditLogs = pgTable(

@@ -5,6 +5,7 @@ import {
   patients,
   users,
   type AnestheticClearance,
+  type CaseStatus,
   type DiabetesStatus,
   type DoctorCaseRole,
   type EcgStatus,
@@ -34,7 +35,11 @@ export interface PatientSummary {
   echoPerformed: boolean;
   anestheticClearance: AnestheticClearance | null;
   fundingStatus: FundingStatus | null;
+  caseStatus: CaseStatus;
+  scheduledSurgeryDate: string | null;
   createdByName: string;
+  createdByAvatarUrl: string | null;
+  createdByAvatarColor: string | null;
   attachmentCount: number;
   updatedAt: string;
 }
@@ -118,8 +123,12 @@ export async function listHospitalPatients(
         echoPerformed: patients.echoPerformed,
         anestheticClearance: patients.anestheticClearance,
         fundingStatus: patients.fundingStatus,
+        caseStatus: patients.caseStatus,
+        scheduledSurgeryDate: patients.scheduledSurgeryDate,
         updatedAt: patients.updatedAt,
         createdByName: users.fullName,
+        createdByAvatarUrl: users.avatarUrl,
+        createdByAvatarColor: users.avatarColor,
       })
       .from(patients)
       .leftJoin(users, eq(patients.createdBy, users.id))
@@ -161,7 +170,11 @@ export async function listHospitalPatients(
     echoPerformed: r.echoPerformed,
     anestheticClearance: r.anestheticClearance,
     fundingStatus: r.fundingStatus,
+    caseStatus: r.caseStatus,
+    scheduledSurgeryDate: r.scheduledSurgeryDate,
     createdByName: r.createdByName ?? "Unknown",
+    createdByAvatarUrl: r.createdByAvatarUrl ?? null,
+    createdByAvatarColor: r.createdByAvatarColor ?? null,
     attachmentCount: countMap.get(r.id) ?? 0,
     updatedAt: r.updatedAt.toISOString(),
   }));

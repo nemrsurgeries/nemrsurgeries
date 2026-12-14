@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Building2,
+  Camera,
   ChevronDown,
   ChevronUp,
   ExternalLink,
   HardDrive,
   KeyRound,
+  Pencil,
   Plus,
   Shield,
   Trash2,
@@ -16,11 +19,16 @@ import {
   Users,
   X,
 } from "lucide-react";
-import type { HospitalRole } from "@/db/schema";
+import type { DoctorCaseRole, HospitalRole } from "@/db/schema";
 import { toast } from "sonner";
+import { DOCTOR_TITLE_OPTIONS } from "@/lib/constants";
+import { compressAvatarFile } from "@/lib/avatar-upload";
+import { AdminEditHospitalModal } from "@/components/AdminEditHospitalModal";
+import { AdminEditUserModal } from "@/components/AdminEditUserModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
 import { HospitalLocationLink } from "@/components/HospitalLocationLink";
+import { UserAvatar } from "@/components/UserAvatar";
 
 interface HospitalItem {
   id: string;
@@ -48,6 +56,13 @@ interface UserItem {
   fullName: string;
   isSuperAdmin: boolean;
   isActive: boolean;
+  title?: string | null;
+  subspecialty?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  defaultDoctorRole?: DoctorCaseRole | null;
+  avatarColor?: string | null;
+  avatarUrl?: string | null;
   createdAt: string;
   memberships: MembershipItem[];
   googleDriveEmail?: string | null;
@@ -81,6 +96,7 @@ function formatStorageSize(bytes: number): string {
 }
 
 export function AdminDashboardClient() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<"hospitals" | "users">("hospitals");
   const [hospitals, setHospitals] = useState<HospitalItem[]>([]);
   const [users, setUsers] = useState<UserItem[]>([]);
@@ -98,9 +114,17 @@ export function AdminDashboardClient() {
   const [uFullName, setUFullName] = useState("");
   const [uUsername, setUUsername] = useState("");
   const [uPassword, setUPassword] = useState("");
+  const [uTitle, setUTitle] = useState("");
+  const [uPhone, setUPhone] = useState("");
+  const [uAvatarUrl, setUAvatarUrl] = useState<string | null>(null);
+  const uAvatarInputRef = useRef<HTMLInputElement>(null);
   const [uHospitalId, setUHospitalId] = useState("");
   const [uRole, setURole] = useState<HospitalRole>("DOCTOR");
   const [creatingUser, setCreatingUser] = useState(false);
+
+  // Edit modals
+  const [editingUser, setEditingUser] = useState<UserItem | null>(null);
+  const [editingHospital, setEditingHospital] = useState<HospitalItem | null>(null);
 
   // Assign membership inline modal/state
   const [assignUserId, setAssignUserId] = useState<string | null>(null);
@@ -205,6 +229,18 @@ export function AdminDashboardClient() {
     setDeleteTarget({ type: "hospital", item: h });
   }
 
+  async function handleNewUserAvatar(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const compressed = await compressAvatarFile(file);
+      setUAvatarUrl(compressed);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not read image.");
+    }
+  }
+
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
     setCreatingUser(true);
@@ -220,6 +256,9 @@ export function AdminDashboardClient() {
           fullName: uFullName,
           username: uUsername,
           password: uPassword,
+          title: uTitle || null,
+          phone: uPhone || null,
+          avatarUrl: uAvatarUrl,
           assignments,
         }),
       });
@@ -228,6 +267,9 @@ export function AdminDashboardClient() {
       setUFullName("");
       setUUsername("");
       setUPassword("");
+      setUTitle("");
+      setUPhone("");
+      setUAvatarUrl(null);
       setShowAddUser(false);
       setUHospitalId("");
       setURole("DOCTOR");
@@ -513,70 +555,108 @@ export function AdminDashboardClient() {
                 </button>
               </div>
             ) : (
-              hospitals.map((h) => (
-                <div
-                  key={h.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1 min-w-0">
+              hospitals.map((h) => {
+                const hospKey = h.slug || h.id;
+                return (
+                  <div
+                    key={h.id}
+                    className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <div className="w-11 h-11 rounded-xl bg-sky-50 text-[#16325c] flex items-center justify-center shrink-0 mt-0.5">
+                        <Building2 className="w-5 h-5" />
+                      </div>
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Link
+                            href={`/hospitals/${hospKey}`}
+                            className="text-base font-bold text-slate-900 hover:text-[#16325c] hover:underline"
+                          >
+                            {h.name}
+                          </Link>
+                          {h.code && (
+                            <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                              {h.code}
+                            </span>
+                          )}
+                          <span
+                            className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                              h.isActive
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-slate-100 text-slate-500"
+                            }`}
+                          >
+                            {h.isActive ? "Active" : "Inactive"}
+                          </span>
+                        </div>
+                        {h.location && (
+                          <HospitalLocationLink location={h.location} />
+                        )}
+                        <div className="flex items-center gap-4 text-xs text-slate-600 pt-1">
+                          <Link
+                            href={`/hospitals/${hospKey}/team`}
+                            className="hover:text-[#16325c] hover:underline"
+                          >
+                            <strong>{h.memberCount}</strong> assigned staff
+                          </Link>
+                          <Link
+                            href={`/hospitals/${hospKey}`}
+                            className="hover:text-[#16325c] hover:underline"
+                          >
+                            <strong>{h.patientCount}</strong> patient profiles
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="flex items-center gap-2 flex-wrap">
                       <Link
-                        href={`/hospitals/${h.slug || h.id}`}
-                        className="text-base font-bold text-slate-900 hover:text-[#16325c] hover:underline"
+                        href={`/hospitals/${hospKey}`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition shadow-2xs"
                       >
-                        {h.name}
+                        <ExternalLink className="w-3.5 h-3.5" /> Open Patients
                       </Link>
-                      {h.code && (
-                        <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                          {h.code}
-                        </span>
-                      )}
-                      <span
-                        className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                          h.isActive
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-slate-100 text-slate-500"
-                        }`}
+                      <Link
+                        href={`/hospitals/${hospKey}/team`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700"
+                        title="Hospital Team Directory"
                       >
-                        {h.isActive ? "Active" : "Inactive"}
-                      </span>
-                    </div>
-                    {h.location && (
-                      <HospitalLocationLink location={h.location} />
-                    )}
-                    <div className="flex items-center gap-4 text-xs text-slate-600 pt-1">
-                      <span>
-                        <strong>{h.memberCount}</strong> assigned staff
-                      </span>
-                      <span>
-                        <strong>{h.patientCount}</strong> patient profiles
-                      </span>
+                        <Users className="w-3.5 h-3.5" /> Team
+                      </Link>
+                      <Link
+                        href={`/hospitals/${hospKey}/trash`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700"
+                        title="Recently Deleted Patients"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Trash
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setEditingHospital(h)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                        title="Edit hospital details"
+                      >
+                        <Pencil className="w-3.5 h-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleHospital(h)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                      >
+                        {h.isActive ? "Deactivate" : "Activate"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteHospital(h)}
+                        className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                        title="Delete hospital"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Link
-                      href={`/hospitals/${h.slug || h.id}`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold transition shadow-2xs"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" /> Open Patients
-                    </Link>
-                    <button
-                      onClick={() => handleToggleHospital(h)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
-                    >
-                      {h.isActive ? "Deactivate" : "Activate"}
-                    </button>
-                    <button
-                      onClick={() => handleDeleteHospital(h)}
-                      className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
-                      title="Delete hospital"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
@@ -601,7 +681,44 @@ export function AdminDashboardClient() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 pb-3 border-b border-slate-100">
+              <div className="relative shrink-0">
+                <input
+                  ref={uAvatarInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/*"
+                  onChange={handleNewUserAvatar}
+                  className="hidden"
+                />
+                <UserAvatar
+                  fullName={uFullName || "New Staff"}
+                  username={uUsername || "?"}
+                  avatarUrl={uAvatarUrl}
+                  className="w-12 h-12 rounded-xl text-sm ring-1 ring-slate-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => uAvatarInputRef.current?.click()}
+                  title="Upload staff photo (optional)"
+                  className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#16325c] hover:bg-[#1d4278] text-white ring-2 ring-white flex items-center justify-center cursor-pointer"
+                >
+                  <Camera className="w-3 h-3" />
+                </button>
+              </div>
+              <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                <span>Optional staff photo (they can also upload or change it in their profile).</span>
+                {uAvatarUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setUAvatarUrl(null)}
+                    className="text-red-600 font-semibold hover:underline cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Full Name *
@@ -639,6 +756,35 @@ export function AdminDashboardClient() {
                   value={uPassword}
                   onChange={(e) => setUPassword(e.target.value)}
                   placeholder="Min 6 chars"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Clinical Title (optional)
+                </label>
+                <select
+                  value={uTitle}
+                  onChange={(e) => setUTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
+                >
+                  <option value="">Select title...</option>
+                  {DOCTOR_TITLE_OPTIONS.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Phone / WhatsApp (optional)
+                </label>
+                <input
+                  type="tel"
+                  value={uPhone}
+                  onChange={(e) => setUPhone(e.target.value)}
+                  placeholder="+20 1X XXXX XXXX"
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#16325c]"
                 />
               </div>
@@ -703,12 +849,26 @@ export function AdminDashboardClient() {
                 className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-bold text-slate-900 truncate">
-                      {u.fullName}
-                    </div>
-                    <div className="text-xs text-slate-500 font-mono truncate">
-                      {u.username}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <UserAvatar
+                      fullName={u.fullName}
+                      username={u.username}
+                      avatarUrl={u.avatarUrl}
+                      avatarColor={u.avatarColor}
+                      className="w-10 h-10 rounded-xl text-sm"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 truncate">
+                        {u.fullName}
+                      </div>
+                      <div className="text-xs text-slate-500 font-mono truncate">
+                        {u.username}
+                      </div>
+                      {(u.title || u.subspecialty) && (
+                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {[u.title, u.subspecialty].filter(Boolean).join(" · ")}
+                        </div>
+                      )}
                     </div>
                   </div>
                   {u.isSuperAdmin ? (
@@ -781,6 +941,13 @@ export function AdminDashboardClient() {
                 <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
                   <button
                     type="button"
+                    onClick={() => setEditingUser(u)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" /> Edit
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setResetUserId(u.id);
                       setNewPassword("");
@@ -829,21 +996,39 @@ export function AdminDashboardClient() {
                   {users.map((u) => (
                     <tr key={u.id} className="hover:bg-slate-50/70">
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-semibold text-slate-900">
-                            {u.fullName}
-                          </span>
-                          {u.googleDriveEmail && (
-                            <span
-                              title={`Google Drive connected: ${u.googleDriveEmail}`}
-                              className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            >
-                              <HardDrive className="w-2.5 h-2.5" /> Drive
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-500 font-mono">
-                          {u.username}
+                        <div className="flex items-center gap-3">
+                          <UserAvatar
+                            fullName={u.fullName}
+                            username={u.username}
+                            avatarUrl={u.avatarUrl}
+                            avatarColor={u.avatarColor}
+                            className="w-10 h-10 rounded-xl text-sm"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-slate-900">
+                                {u.fullName}
+                              </span>
+                              {u.googleDriveEmail && (
+                                <span
+                                  title={`Google Drive connected: ${u.googleDriveEmail}`}
+                                  className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                >
+                                  <HardDrive className="w-2.5 h-2.5" /> Drive
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-500 font-mono">
+                              {u.username}
+                            </div>
+                            {(u.title || u.subspecialty || u.phone) && (
+                              <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-[260px]">
+                                {[u.title, u.subspecialty, u.phone]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
@@ -912,6 +1097,14 @@ export function AdminDashboardClient() {
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingUser(u)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs text-slate-700 cursor-pointer"
+                            title="Edit profile & photo"
+                          >
+                            <Pencil className="w-3.5 h-3.5" /> Edit
+                          </button>
                           <button
                             onClick={() => {
                               setResetUserId(u.id);
@@ -1075,14 +1268,36 @@ export function AdminDashboardClient() {
             onClick={() => setShowStorageDetails((v) => !v)}
             className="w-full px-4 py-3 flex items-center justify-between gap-2 text-xs text-slate-600 hover:bg-slate-50 transition cursor-pointer"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <HardDrive className="w-4 h-4 text-[#16325c] shrink-0" />
-              <span className="font-semibold text-slate-800">Storage:</span>
-              <span className="truncate">
-                <strong>{formatStorageSize(storage.totalUsedBytes)}</strong> /{" "}
-                {formatStorageSize(storage.totalCapBytes)} ({storage.totalFiles}{" "}
-                files)
-              </span>
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <HardDrive className="w-4 h-4 text-[#16325c] shrink-0" />
+                <span className="font-semibold text-slate-800">Storage:</span>
+                <span className="truncate">
+                  <strong>{formatStorageSize(storage.totalUsedBytes)}</strong> /{" "}
+                  {formatStorageSize(storage.totalCapBytes)} ({storage.totalFiles}{" "}
+                  files)
+                </span>
+              </div>
+              {storage.totalCapBytes > 0 && (
+                <div className="hidden sm:block w-28 h-1.5 bg-slate-200 rounded-full overflow-hidden shrink-0">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      storage.totalUsedBytes / storage.totalCapBytes > 0.85
+                        ? "bg-amber-500"
+                        : "bg-[#16325c] dark:bg-sky-400"
+                    }`}
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.max(
+                          (storage.totalUsedBytes / storage.totalCapBytes) * 100,
+                          storage.totalFiles > 0 ? 3 : 0
+                        )
+                      )}%`,
+                    }}
+                  />
+                </div>
+              )}
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#16325c] shrink-0">
               {showStorageDetails ? (
@@ -1174,6 +1389,21 @@ export function AdminDashboardClient() {
           )}
         </div>
       )}
+      <AdminEditHospitalModal
+        hospital={editingHospital}
+        onClose={() => setEditingHospital(null)}
+        onSaved={() => {
+          void loadData();
+        }}
+      />
+      <AdminEditUserModal
+        user={editingUser}
+        onClose={() => setEditingUser(null)}
+        onSaved={() => {
+          void loadData();
+          router.refresh();
+        }}
+      />
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title={

@@ -9,7 +9,7 @@ import { writeAuditLog } from "@/lib/audit";
 const updateHospitalSchema = z.object({
   name: z.string().trim().min(2).optional(),
   code: z.string().trim().max(30).optional().nullable(),
-  location: z.string().trim().max(200).optional().nullable(),
+  location: z.string().trim().max(500).optional().nullable(),
   isActive: z.boolean().optional(),
 });
 
