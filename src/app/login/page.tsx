@@ -67,12 +67,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-100 via-sky-50 to-slate-200 px-4">
-      <div className="absolute top-4 right-4">
-        <ThemeToggle variant="floating" />
-      </div>
+    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-100 via-sky-50 to-slate-200 px-4 py-6">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
-        <div className="bg-[#16325c] px-6 py-7 text-white text-center">
+        <div className="relative bg-[#16325c] px-6 py-7 text-white text-center">
+          <div className="absolute top-3 right-3">
+            <ThemeToggle />
+          </div>
           <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center mx-auto mb-3">
             <Stethoscope className="w-7 h-7 text-sky-200" />
           </div>
