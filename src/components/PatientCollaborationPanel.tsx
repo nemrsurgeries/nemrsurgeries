@@ -166,7 +166,7 @@ export function PatientCollaborationPanel({
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${
               tab === "notes"
                 ? "bg-[#16325c] text-white"
-                : "text-slate-600 hover:bg-white/80"
+                : "text-slate-600 hover:bg-slate-200/70 dark:hover:bg-white/10 dark:hover:text-white"
             }`}
           >
             <MessageSquareText className="w-4 h-4" />
@@ -191,7 +191,7 @@ export function PatientCollaborationPanel({
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${
               tab === "activity"
                 ? "bg-[#16325c] text-white"
-                : "text-slate-600 hover:bg-white/80"
+                : "text-slate-600 hover:bg-slate-200/70 dark:hover:bg-white/10 dark:hover:text-white"
             }`}
           >
             <History className="w-4 h-4" />
