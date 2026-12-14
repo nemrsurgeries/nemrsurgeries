@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Loader2,
+  MessageSquareText,
   Printer,
   Save,
   Trash2,
@@ -517,6 +518,8 @@ export function PatientFormClient({
           virologyChecked={form.virologyChecked}
           virologyOptions={form.virologyOptions}
           virologyOther={form.virologyOther}
+          caseStatus={form.caseStatus}
+          scheduledSurgeryDate={form.scheduledSurgeryDate}
         />
 
       {/* Clean Sticky Section Jump-Nav */}
@@ -540,6 +543,13 @@ export function PatientFormClient({
                 {sec.label}
               </a>
             ))}
+            <a
+              href="#sec-notes"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-white border border-slate-200 text-slate-700 hover:border-[#16325c] hover:text-[#16325c] transition shrink-0 shadow-2xs"
+            >
+              <MessageSquareText className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+              7. Notes &amp; Activity
+            </a>
           </div>
           <span className="hidden lg:inline-flex items-center text-[11px] font-mono text-slate-500 shrink-0">
             {sectionLinks.filter((s) => s.done).length}/{sectionLinks.length}

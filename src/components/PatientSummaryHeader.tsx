@@ -6,7 +6,8 @@ import {
   ChevronRight,
   CircleDashed,
 } from "lucide-react";
-import type { DiabetesStatus, LimbDominance } from "@/db/schema";
+import type { CaseStatus, DiabetesStatus, LimbDominance } from "@/db/schema";
+import { CASE_STATUS_META } from "@/lib/constants";
 import { daysSince, type Readiness } from "@/lib/readiness";
 
 interface PatientSummaryHeaderProps {
@@ -21,6 +22,8 @@ interface PatientSummaryHeaderProps {
   virologyChecked: boolean;
   virologyOptions: string[];
   virologyOther: string;
+  caseStatus?: CaseStatus;
+  scheduledSurgeryDate?: string;
 }
 
 function plural(n: number, word: string) {
@@ -39,6 +42,8 @@ export function PatientSummaryHeader({
   virologyChecked,
   virologyOptions,
   virologyOther,
+  caseStatus,
+  scheduledSurgeryDate,
 }: PatientSummaryHeaderProps) {
   const admittedDays = daysSince(dateOfAdmission);
   const fractureDays = daysSince(dateOfFracture);
@@ -90,6 +95,15 @@ export function PatientSummaryHeader({
         ? { label: "Virology", value: virologyPositives.join(", "), tone: "alert" }
         : { label: "Virology", value: "Screened" }
     );
+  }
+  if (scheduledSurgeryDate) {
+    facts.push({ label: "OR Date", value: scheduledSurgeryDate });
+  }
+  if (caseStatus && caseStatus !== "PRE_OP") {
+    facts.push({
+      label: "Status",
+      value: CASE_STATUS_META[caseStatus]?.label ?? caseStatus,
+    });
   }
 
   const { ready, done, total, pct, missing } = readiness;

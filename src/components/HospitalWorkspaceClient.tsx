@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  CalendarClock,
   CheckCircle2,
   Clock,
   FileStack,
@@ -312,6 +313,14 @@ export function HospitalWorkspaceClient({
               Echo<span className="hidden sm:inline"> &gt;60y</span> ({kpis.echoAlerts})
             </button>
           </div>
+
+          <Link
+            href={`/schedule?hospital=${hospitalId}`}
+            title="Hospital OR Schedule"
+            className="hidden sm:inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-semibold shadow-xs transition whitespace-nowrap"
+          >
+            <CalendarClock className="w-4 h-4 text-[#16325c] shrink-0" /> OR List
+          </Link>
 
           <Link
             href={`/hospitals/${hospitalSlug}/team`}

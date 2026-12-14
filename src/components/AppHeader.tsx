@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Building2,
+  CalendarClock,
   ChevronDown,
   ClipboardList,
   LogOut,
@@ -40,6 +41,7 @@ export function AppHeader({
   const isOnAdmin = pathname === "/admin";
   const isOnHospitals = pathname === "/hospitals";
   const isOnProfile = pathname === "/profile";
+  const isOnSchedule = pathname === "/schedule";
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -104,6 +106,18 @@ export function AppHeader({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {!isOnSchedule && (
+            <Link
+              href="/schedule"
+              className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm p-2 sm:px-3 sm:py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition font-medium"
+              title="OR Schedule"
+              aria-label="OR Schedule"
+            >
+              <CalendarClock className="w-4 h-4 text-sky-200 shrink-0" />
+              <span className="hidden sm:inline">OR Schedule</span>
+            </Link>
+          )}
+
           {user.isSuperAdmin
             ? !isOnAdmin && (
                 <Link
@@ -203,6 +217,15 @@ export function AppHeader({
                   </Link>
 
                   <Link
+                    href="/schedule"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 transition"
+                  >
+                    <CalendarClock className="w-4 h-4 text-[#16325c]" />
+                    OR Schedule
+                  </Link>
+
+                  <Link
                     href="/profile?tab=security"
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 transition"
@@ -211,7 +234,19 @@ export function AppHeader({
                     Security & Devices
                   </Link>
 
-                  {user.isSuperAdmin ? (
+                  {!isOnSchedule && (
+            <Link
+              href="/schedule"
+              className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm p-2 sm:px-3 sm:py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition font-medium"
+              title="OR Schedule"
+              aria-label="OR Schedule"
+            >
+              <CalendarClock className="w-4 h-4 text-sky-200 shrink-0" />
+              <span className="hidden sm:inline">OR Schedule</span>
+            </Link>
+          )}
+
+          {user.isSuperAdmin ? (
                     <Link
                       href="/admin"
                       onClick={() => setMenuOpen(false)}

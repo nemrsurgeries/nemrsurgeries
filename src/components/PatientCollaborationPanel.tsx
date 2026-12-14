@@ -153,7 +153,10 @@ export function PatientCollaborationPanel({
   }
 
   return (
-    <section className="mt-6 mb-24 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden no-print">
+    <section
+      id="sec-notes"
+      className="scroll-mt-32 mt-6 mb-24 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden no-print"
+    >
       {/* Tabs Header */}
       <div className="bg-[#16325c]/5 border-b border-slate-200 px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
