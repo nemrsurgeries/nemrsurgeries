@@ -10,21 +10,23 @@ export default function TermsOfServicePage() {
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6">
       <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="bg-[#16325c] text-white px-6 py-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <div className="bg-[#16325c] text-white px-4 sm:px-6 py-5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
               <Stethoscope className="w-5 h-5 text-sky-200" />
             </span>
-            <div>
-              <h1 className="text-lg font-bold">Terms of Service</h1>
-              <p className="text-xs text-sky-200">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold truncate">
+                Terms of Service
+              </h1>
+              <p className="text-xs text-sky-200 truncate">
                 NemrSurgeries — Orthopedics Pre-Op System
               </p>
             </div>
           </div>
           <Link
             href="/login"
-            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 transition"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 transition whitespace-nowrap shrink-0"
           >
             Back to App
           </Link>

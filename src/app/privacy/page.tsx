@@ -11,21 +11,23 @@ export default function PrivacyPolicyPage() {
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6">
       <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="bg-[#16325c] text-white px-6 py-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <div className="bg-[#16325c] text-white px-4 sm:px-6 py-5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
               <Stethoscope className="w-5 h-5 text-sky-200" />
             </span>
-            <div>
-              <h1 className="text-lg font-bold">Privacy Policy</h1>
-              <p className="text-xs text-sky-200">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold truncate">
+                Privacy Policy
+              </h1>
+              <p className="text-xs text-sky-200 truncate">
                 NemrSurgeries — Orthopedics Pre-Op System
               </p>
             </div>
           </div>
           <Link
             href="/login"
-            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 transition"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 transition whitespace-nowrap shrink-0"
           >
             Back to App
           </Link>
@@ -51,15 +53,20 @@ export default function PrivacyPolicyPage() {
 
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">
-              2. Google Drive Integration &amp; Limited Use
+              2. Google Sign-In, Google Drive &amp; Limited Use
             </h2>
             <p>
-              Users may optionally connect their personal Google Drive account
-              to store clinical attachments and patient summary documents inside
-              a dedicated <code className="font-mono">NemrSurgeries</code>{" "}
-              folder. We request only the{" "}
-              <code className="font-mono">drive.file</code> and{" "}
-              <code className="font-mono">userinfo.email</code> OAuth scopes:
+              Authorized staff may sign in using their verified Google email
+              (invite-only — matched strictly against existing staff accounts
+              provisioned by the Super Admin) and may optionally connect their
+              personal Google Drive account to store clinical attachments and
+              patient summary documents inside a dedicated{" "}
+              <code className="font-mono">NemrSurgeries</code> folder. We
+              request only the <code className="font-mono">openid</code>,{" "}
+              <code className="font-mono">userinfo.email</code>,{" "}
+              <code className="font-mono">userinfo.profile</code>, and (when
+              connecting Drive) <code className="font-mono">drive.file</code>{" "}
+              OAuth scopes:
             </p>
             <ul className="list-disc pl-5 space-y-1">
               <li>
