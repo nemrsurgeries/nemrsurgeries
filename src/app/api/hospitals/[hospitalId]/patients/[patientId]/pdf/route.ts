@@ -51,7 +51,6 @@ export async function GET(
       previews,
       preparedBy: paper.user.fullName,
       code,
-      issuedAt,
       verifyUrl: `${paper.origin}/verify`,
     });
 

@@ -167,22 +167,6 @@ export function PatientPaperPdfView({
   });
   const echoMandatoryMissing = readiness.echoRequired;
 
-  // Date + time so two exports on the same day can be told apart.
-  // Rendered on the client only to avoid a server/client clock mismatch.
-  const [exportedAt, setExportedAt] = useState("");
-  useEffect(() => {
-    setExportedAt(
-      new Date().toLocaleString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
-    );
-  }, []);
-
   // Dark-theme colour overrides use !important and would otherwise print a
   // dark page around the sheet. Switch to the light theme while printing.
   useEffect(() => {
@@ -257,13 +241,9 @@ export function PatientPaperPdfView({
             height: auto !important;
           }
           /* Ctrl+P prints this page rather than the generated PDF. Scale the
-             form to fit one A4 page, and drop the footer: on its own it would
-             spill onto an otherwise empty second page. */
+             form to fit one A4 page. */
           .paper-sheet .paper-body {
             zoom: 0.86;
-          }
-          .paper-sheet > footer {
-            display: none !important;
           }
           .paper-sheet .paper-body > * {
             margin-block: 0 !important;
@@ -804,31 +784,15 @@ export function PatientPaperPdfView({
             <div className="min-h-[44px] rounded border border-dashed border-slate-300 px-2.5 py-1.5 text-[11px] text-slate-900 whitespace-pre-wrap leading-relaxed">
               {patient.caseSummary || "—"}
             </div>
-            <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1">
-              <span>
-                Prepared by:{" "}
-                <strong>
-                  <bdi>{preparedBy}</bdi>
-                </strong>{" "}
-                | NemrSurgeries platform
-              </span>
-              <span className="font-mono" suppressHydrationWarning>
-                Exported: {exportedAt}
-              </span>
-            </div>
+            <p className="text-[10px] text-slate-500 pt-1">
+              Prepared by:{" "}
+              <strong>
+                <bdi>{preparedBy}</bdi>
+              </strong>{" "}
+              | NemrSurgeries platform
+            </p>
           </section>
         </div>
-
-        {/* Paper Footer */}
-        <footer className="mt-4 print:mt-2 pt-2 border-t border-slate-300 flex items-center justify-between text-[9.5px] text-slate-500">
-          <span>
-            Preoperative Patient Preparation &amp; Surgical Workflow Form |
-            Confidential
-          </span>
-          <span>
-            {hospitalName} • Digital PDF with Clickable Clinical Media
-          </span>
-        </footer>
 
         {/* Optional Page 2: Clickable Visual Clinical Media Appendix */}
         {includeMediaAppendix && attachments.length > 0 && (

@@ -420,7 +420,6 @@ export interface PatientPaperDocumentProps {
   preparedBy: string;
   /** Unique code of this copy; `verifyUrl/code` confirms it is genuine. */
   code: string;
-  issuedAt: Date;
   verifyUrl: string;
 }
 
@@ -434,7 +433,6 @@ function PatientPaperDocument({
   previews,
   preparedBy,
   code,
-  issuedAt,
   verifyUrl,
 }: PatientPaperDocumentProps) {
   const byCategory = (cat: AttachmentCategory) =>
@@ -455,15 +453,6 @@ function PatientPaperDocument({
     patient.caseStatus && patient.caseStatus !== "PRE_OP"
       ? CASE_STATUS_META[patient.caseStatus]?.label
       : null;
-  const exportedAt = issuedAt.toLocaleString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "Africa/Cairo",
-  });
   const location = hospitalLocation?.trim() ?? "";
   const locationIsUrl = /^https?:\/\//i.test(location);
   const ecgLabel = { NORMAL: "Normal", ABNORMAL: "Abnormal", NOT_DONE: "Not Done" }[
@@ -484,7 +473,7 @@ function PatientPaperDocument({
         <Link src={codeUrl} style={{ color: NAVY }}>
           {verifyUrl.replace(/^https?:\/\//, "")}
         </Link>{" "}
-        • Code: <Text style={s.bold}>{formatDocumentCode(code)}</Text> • Confidential
+        • Code: <Text style={s.bold}>{formatDocumentCode(code)}</Text>
       </Text>
       <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
     </View>
@@ -752,18 +741,9 @@ function PatientPaperDocument({
           <Text style={[s.box, { marginTop: 0, minHeight: 22 }]}>
             {patient.caseSummary.trim() || "—"}
           </Text>
-          <View
-            style={[
-              s.row,
-              { justifyContent: "space-between", marginTop: 5, fontSize: 7.5, color: MUTED },
-            ]}
-          >
-            <Text style={{ flex: 1 }}>
-              Prepared by: <Text style={s.bold}>{preparedBy}</Text> | NemrSurgeries
-              platform
-            </Text>
-            <Text>Exported: {exportedAt}</Text>
-          </View>
+          <Text style={{ marginTop: 5, fontSize: 7.5, color: MUTED }}>
+            Prepared by: <Text style={s.bold}>{preparedBy}</Text> | NemrSurgeries platform
+          </Text>
         </Section>
         {footer}
       </Page>
