@@ -48,6 +48,11 @@ export const ATTACHMENT_CATEGORY_META: Record<
     accept: "image/*,application/pdf",
     helper: "Mandatory if Age > 60 years. Upload multiple Echo images/reports.",
   },
+  FUNDING: {
+    label: "Funding Documents",
+    accept: "image/*,application/pdf",
+    helper: "Upload the funding approval, insurance letter or payment receipt.",
+  },
 };
 
 export const VIROLOGY_OPTIONS = ["HBV", "HCV", "HIV", "Others"] as const;

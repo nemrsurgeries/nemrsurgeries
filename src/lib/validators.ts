@@ -1,4 +1,14 @@
 import { z } from "zod";
+import { LAB_FIELD_IDS, type LabFieldId } from "@/lib/labs";
+
+const labValue = z.string().trim().max(20).optional();
+/** Known lab fields only; anything else in the payload is dropped. */
+const labResultsSchema = z.object(
+  Object.fromEntries(LAB_FIELD_IDS.map((id) => [id, labValue])) as Record<
+    LabFieldId,
+    typeof labValue
+  >
+);
 
 export const patientPayloadSchema = z.object({
   patientName: z.string().trim().min(1, "Patient name is required").max(200),
@@ -37,6 +47,7 @@ export const patientPayloadSchema = z.object({
   virologyChecked: z.boolean().optional().default(false),
   virologyOptions: z.array(z.string().trim().max(50)).optional().default([]),
   virologyOther: z.string().trim().max(200).optional().nullable(),
+  labResults: labResultsSchema.optional(),
   ecgStatus: z.enum(["NOT_DONE", "NORMAL", "ABNORMAL"]).optional().default("NOT_DONE"),
   echoPerformed: z.boolean().optional().default(false),
 

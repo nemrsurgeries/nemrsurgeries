@@ -20,6 +20,7 @@ import {
   FUNDING_OPTIONS,
 } from "@/lib/constants";
 import { buildAppendixItems, formatAttachmentChipLabel } from "@/lib/paper-labels";
+import { formatLabResult, LAB_TEST_ROWS, type LabResults } from "@/lib/labs";
 import { computeReadiness } from "@/lib/readiness";
 import type { PatientFormData } from "@/components/PatientFormClient";
 import type { PaperAttachmentItem } from "@/components/PatientPaperPdfView";
@@ -61,8 +62,8 @@ const SKY = "#7dd3fc";
 
 const s = StyleSheet.create({
   page: {
-    paddingTop: 20,
-    paddingBottom: 34,
+    paddingTop: 16,
+    paddingBottom: 30,
     paddingHorizontal: 30,
     fontFamily: ["Jakarta", "CairoArabic", "DejaVu"],
     fontSize: 8.5,
@@ -73,7 +74,7 @@ const s = StyleSheet.create({
   banner: {
     backgroundColor: NAVY,
     borderRadius: 4,
-    paddingVertical: 10,
+    paddingVertical: 7,
     paddingHorizontal: 14,
     color: "#ffffff",
     flexDirection: "row",
@@ -87,7 +88,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderLeftWidth: 4,
     borderRadius: 4,
-    paddingVertical: 6,
+    paddingVertical: 4,
     paddingHorizontal: 10,
     flexDirection: "row",
     justifyContent: "space-between",
@@ -137,7 +138,7 @@ const s = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 6,
     marginTop: 3,
-    minHeight: 22,
+    minHeight: 18,
   },
   divider: {
     borderTopWidth: 1,
@@ -159,9 +160,16 @@ const s = StyleSheet.create({
     color: NAVY,
     textDecoration: "underline",
   },
+  labCell: {
+    borderRightWidth: 1,
+    borderRightColor: LINE,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    justifyContent: "center",
+  },
   footer: {
     position: "absolute",
-    bottom: 14,
+    bottom: 11,
     left: 30,
     right: 30,
     borderTopWidth: 1,
@@ -196,6 +204,32 @@ const s = StyleSheet.create({
   },
 });
 
+function Tick({ checked }: { checked: boolean }) {
+  return (
+    <View
+      style={{
+        width: 10,
+        height: 10,
+        borderWidth: 1,
+        borderRadius: 2,
+        borderColor: checked ? NAVY : MUTED,
+        backgroundColor: checked ? NAVY : "#ffffff",
+      }}
+    >
+      {checked && (
+        <Svg viewBox="0 0 10 10" style={{ width: 8, height: 8 }}>
+          <Path
+            d="M2 5.2 L4.2 7.4 L8 2.8"
+            stroke="#ffffff"
+            strokeWidth={1.6}
+            fill="none"
+          />
+        </Svg>
+      )}
+    </View>
+  );
+}
+
 function Checkbox({
   checked,
   children,
@@ -205,29 +239,68 @@ function Checkbox({
 }) {
   return (
     <View style={[s.row, { alignItems: "center", marginTop: 3, marginRight: 12 }]}>
+      <Tick checked={checked} />
+      <Text style={{ marginLeft: 5 }}>{children}</Text>
+    </View>
+  );
+}
+
+/** Muted note after a label whose section has no attachments. */
+function NoFiles({ items }: { items: PaperAttachmentItem[] }) {
+  if (items.length > 0) return null;
+  return <Text style={{ color: "#94a3b8", fontSize: 7.5 }}>{"  No files"}</Text>;
+}
+
+/** The paper form's lab table; tests without a value stay blank and unticked. */
+function LabTable({ results }: { results: LabResults }) {
+  const rowStyle = [s.row, { borderBottomWidth: 1, borderBottomColor: LINE }];
+  return (
+    <View
+      style={{
+        marginTop: 4,
+        borderTopWidth: 1,
+        borderLeftWidth: 1,
+        borderColor: LINE,
+        fontSize: 8,
+      }}
+    >
       <View
-        style={{
-          width: 10,
-          height: 10,
-          borderWidth: 1,
-          borderRadius: 2,
-          borderColor: checked ? NAVY : MUTED,
-          backgroundColor: checked ? NAVY : "#ffffff",
-          marginRight: 5,
-        }}
+        style={[
+          ...rowStyle,
+          { backgroundColor: "#f0f9ff", color: NAVY, fontWeight: 700, fontSize: 7.5 },
+        ]}
       >
-        {checked && (
-          <Svg viewBox="0 0 10 10" style={{ width: 8, height: 8 }}>
-            <Path
-              d="M2 5.2 L4.2 7.4 L8 2.8"
-              stroke="#ffffff"
-              strokeWidth={1.6}
-              fill="none"
-            />
-          </Svg>
-        )}
+        {LAB_TEST_ROWS[0].map((test) => (
+          <View key={test.id} style={[s.row, { width: "50%" }]}>
+            <Text style={[s.labCell, { width: "40%" }]}>Investigation</Text>
+            <Text style={[s.labCell, { width: "48%" }]}>Result</Text>
+            <Text style={[s.labCell, { width: "12%", paddingHorizontal: 3 }]}>Done</Text>
+          </View>
+        ))}
       </View>
-      <Text>{children}</Text>
+      {LAB_TEST_ROWS.map((tests) => (
+        <View key={tests[0].id} style={rowStyle}>
+          {tests.map((test) => {
+            const result = formatLabResult(test, results);
+            return (
+              <View key={test.id} style={[s.row, { width: "50%" }]}>
+                <View style={[s.labCell, { width: "40%" }]}>
+                  <Text style={s.bold}>{test.name}</Text>
+                  {test.units ? (
+                    <Text style={{ fontSize: 6, color: MUTED }}>{test.units}</Text>
+                  ) : null}
+                </View>
+                <View style={[s.labCell, { width: "48%" }]}>
+                  <Text style={s.bold}>{result || " "}</Text>
+                </View>
+                <View style={[s.labCell, { width: "12%", alignItems: "center" }]}>
+                  <Tick checked={Boolean(result)} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }
@@ -288,13 +361,7 @@ function TextBox({ label, value }: { label: string; value: string }) {
 }
 
 function Chips({ items }: { items: PaperAttachmentItem[] }) {
-  if (items.length === 0) {
-    return (
-      <Text style={{ color: "#94a3b8", fontSize: 8, marginTop: 4 }}>
-        No files
-      </Text>
-    );
-  }
+  if (items.length === 0) return null;
   return (
     <View style={[s.row, { flexWrap: "wrap" }]}>
       {items.map((att, i) => (
@@ -487,32 +554,37 @@ function PatientPaperDocument({
             </View>
             <View style={{ width: "50%", paddingLeft: 8 }}>
               <Text style={s.bold}>Diabetes Mellitus Status:</Text>
-              <View style={[s.row, { marginBottom: 3 }]}>
+              <View style={[s.row, { alignItems: "center" }]}>
                 <Checkbox checked={patient.diabetesStatus === "NON_DIABETIC"}>
                   Non-Diabetic
                 </Checkbox>
                 <Checkbox checked={patient.diabetesStatus === "DIABETIC"}>
                   Diabetic
                 </Checkbox>
+                <View style={{ marginTop: 5 }}>
+                  <Field
+                    label="HbA1c:"
+                    value={patient.diabetesStatus === "DIABETIC" ? patient.hba1c : ""}
+                    suffix="%"
+                    width={95}
+                  />
+                </View>
               </View>
-              <Field
-                label="HbA1c:"
-                value={patient.diabetesStatus === "DIABETIC" ? patient.hba1c : ""}
-                suffix="%"
-                width={110}
-              />
             </View>
           </View>
         </Section>
 
         <Section title="4. Preoperative Investigations & Laboratory Results">
-          <Text>
-            <Text style={s.bold}>A. Laboratory Profile </Text>
-            <Text style={{ color: MUTED }}>
-              (CBC, PT/PTT, INR, Kidney, Liver, Blood Group — tap to open reports)
+          <View style={s.row}>
+            <Text style={{ marginTop: 3, marginRight: 8 }}>
+              <Text style={s.bold}>A. Laboratory Profile </Text>
+              <Text style={{ color: MUTED }}>(tap to open reports)</Text>
             </Text>
-          </Text>
-          <Chips items={byCategory("LAB")} />
+            <View style={{ flex: 1 }}>
+              <Chips items={byCategory("LAB")} />
+            </View>
+          </View>
+          <LabTable results={patient.labResults} />
 
           <View style={s.divider}>
             <Text>
@@ -528,8 +600,11 @@ function PatientPaperDocument({
                   ["CT_VIDEO", patient.ctScanEvaluated, "CT Scan Performed / Evaluated"],
                 ] as const
               ).map(([category, checked, label]) => (
-                <View key={category} style={{ width: "50%", paddingRight: 8, marginTop: 3 }}>
-                  <Checkbox checked={checked}>{label}</Checkbox>
+                <View key={category} style={{ width: "50%", paddingRight: 2, marginTop: 3 }}>
+                  <Checkbox checked={checked}>
+                    {label}
+                    <NoFiles items={byCategory(category)} />
+                  </Checkbox>
                   <View style={{ paddingLeft: 15 }}>
                     <Chips items={byCategory(category)} />
                   </View>
@@ -552,18 +627,18 @@ function PatientPaperDocument({
           <View style={s.divider}>
             <Text style={s.bold}>C. Cardiac & Special Workup</Text>
             <View style={s.row}>
-              <View style={{ width: "50%", paddingRight: 8 }}>
+              <View style={[s.row, { width: "50%", paddingRight: 8, flexWrap: "wrap" }]}>
                 <Checkbox checked={patient.ecgStatus !== "NOT_DONE"}>
                   ECG Performed & Evaluated{" "}
                   <Text style={[s.bold, { color: NAVY }]}>({ecgLabel})</Text>
+                  <NoFiles items={byCategory("ECG")} />
                 </Checkbox>
-                <View style={{ paddingLeft: 15 }}>
-                  <Chips items={byCategory("ECG")} />
-                </View>
+                <Chips items={byCategory("ECG")} />
               </View>
               <View style={{ width: "50%" }}>
                 <Checkbox checked={patient.echoPerformed}>
                   {"Echocardiography (Mandatory if Age > 60 yrs)"}
+                  <NoFiles items={byCategory("ECHO")} />
                 </Checkbox>
                 <View style={{ paddingLeft: 15 }}>
                   {readiness.echoRequired ? (
@@ -580,16 +655,30 @@ function PatientPaperDocument({
 
         <Section title="5. Anesthesia Fitness & Administrative Logistics">
           <View style={s.row}>
-            <View style={{ width: "28%" }}>
+            <View style={{ width: "38%", paddingRight: 12 }}>
               <Text style={s.bold}>Anesthetic Clearance:</Text>
-              <Checkbox checked={patient.anestheticClearance === "APPROVED"}>
-                Approved (Fit)
-              </Checkbox>
-              <Checkbox checked={patient.anestheticClearance === "PENDING_NOT_FIT"}>
-                Pending / Not Fit
-              </Checkbox>
+              <View style={s.row}>
+                <Checkbox checked={patient.anestheticClearance === "APPROVED"}>
+                  Approved (Fit)
+                </Checkbox>
+                <Checkbox checked={patient.anestheticClearance === "PENDING_NOT_FIT"}>
+                  Pending / Not Fit
+                </Checkbox>
+              </View>
+              {/* Left blank on purpose: signed by hand. */}
+              <Text style={[s.bold, { marginTop: 5 }]}>
+                Anesthetist Name & Signature:
+              </Text>
+              <View
+                style={{
+                  height: 24,
+                  borderBottomWidth: 1,
+                  borderBottomStyle: "dotted",
+                  borderBottomColor: MUTED,
+                }}
+              />
             </View>
-            <View style={{ width: "72%" }}>
+            <View style={{ width: "62%" }}>
               <Text style={s.bold}>Funding / Financial Status:</Text>
               <View style={[s.row, { flexWrap: "wrap" }]}>
                 {FUNDING_OPTIONS.map((opt) => (
@@ -600,6 +689,7 @@ function PatientPaperDocument({
                   </View>
                 ))}
               </View>
+              <Chips items={byCategory("FUNDING")} />
             </View>
           </View>
         </Section>
@@ -608,7 +698,7 @@ function PatientPaperDocument({
           title="6. Case Summary & Surgical Plan"
           splittable={isVeryLong(patient.caseSummary)}
         >
-          <Text style={[s.box, { marginTop: 0, minHeight: 32 }]}>
+          <Text style={[s.box, { marginTop: 0, minHeight: 22 }]}>
             {patient.caseSummary.trim() || "—"}
           </Text>
           <View

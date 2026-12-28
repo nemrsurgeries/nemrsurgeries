@@ -8,6 +8,7 @@ export const CATEGORY_LABELS: Record<AttachmentCategory, string> = {
   CT_VIDEO: "CT Scan / Videos",
   ECG: "ECG",
   ECHO: "Echocardiography",
+  FUNDING: "Funding Documents",
 };
 
 /** Appendix order: same order as the sections of the form. */
@@ -44,6 +45,8 @@ export function formatAttachmentChipLabel(
       return isPdf ? `ECG PDF ${num}` : `ECG ${num}`;
     case "ECHO":
       return isPdf ? `Echo PDF ${num}` : `Echo ${num}`;
+    case "FUNDING":
+      return isPdf ? `Funding PDF ${num}` : `Funding ${num}`;
     default:
       return `File ${num}`;
   }

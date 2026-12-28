@@ -23,6 +23,7 @@ const createAttachmentSchema = z.object({
     "CT_VIDEO",
     "ECG",
     "ECHO",
+    "FUNDING",
   ]),
   fileName: z.string().trim().min(1).max(255),
   mimeType: z.string().trim().min(1).max(120),

@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { Fragment, useEffect, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
-  Download,
   ExternalLink,
   FileText,
   Film,
   Image as ImageIcon,
-  Printer,
 } from "lucide-react";
 import type { AttachmentCategory } from "@/db/schema";
 import {
@@ -18,12 +15,15 @@ import {
   formatDoctorCaseRole,
   FUNDING_OPTIONS,
 } from "@/lib/constants";
+import { DownloadPdfButton, PrintPdfButton } from "@/components/DownloadPdfButton";
 import type { PatientFormData } from "@/components/PatientFormClient";
 import { isLocationUrl } from "@/components/HospitalLocationLink";
 import {
   buildAppendixItems,
+  buildPaperFileName,
   formatAttachmentChipLabel,
 } from "@/lib/paper-labels";
+import { formatLabResult, LAB_TEST_ROWS } from "@/lib/labs";
 import { computeReadiness } from "@/lib/readiness";
 
 export interface PaperAttachmentItem {
@@ -207,6 +207,8 @@ export function PatientPaperPdfView({
     includeMediaAppendix ? "" : "?appendix=0"
   }`;
 
+  const pdfFileName = `${buildPaperFileName(patient.patientName)}.pdf`;
+
   // The PDF opens in its own tab from the profile, so "Close" returns the
   // user to the profile they already have open. If the browser refuses to
   // close the tab (e.g. it was opened directly), fall back to navigating.
@@ -251,7 +253,15 @@ export function PatientPaperPdfView({
             min-height: 0 !important;
             height: auto !important;
           }
-          /* Tighter vertical rhythm so the form fits one A4 page. */
+          /* Ctrl+P prints this page rather than the generated PDF. Scale the
+             form to fit one A4 page, and drop the footer: on its own it would
+             spill onto an otherwise empty second page. */
+          .paper-sheet .paper-body {
+            zoom: 0.86;
+          }
+          .paper-sheet > footer {
+            display: none !important;
+          }
           .paper-sheet .paper-body > * {
             margin-block: 0 !important;
           }
@@ -292,7 +302,7 @@ export function PatientPaperPdfView({
           </span>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 md:shrink-0">
           {attachments.length > 0 && (
             <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none whitespace-nowrap">
               <input
@@ -304,27 +314,11 @@ export function PatientPaperPdfView({
               Visual Appendix ({attachments.length})
             </label>
           )}
-          <button
-            type="button"
-            onClick={() => window.print()}
-            title="Print on paper. To share the file, use Download PDF: some phones remove links when printing."
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#16325c] text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-          >
-            <Printer className="w-3.5 h-3.5" /> Print
-          </button>
-          {/* A plain link: the server answers with a file download, which works
-              in every browser, including iOS Safari. */}
-          <a
+          <PrintPdfButton href={downloadHref} fileName={pdfFileName} />
+          <DownloadPdfButton
             href={downloadHref}
-            onClick={() =>
-              toast.info("Preparing PDF…", {
-                description: "The download starts in a few seconds.",
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold shadow-xs transition cursor-pointer whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5" /> Download PDF
-          </a>
+            fileName={pdfFileName}
+          />
         </div>
       </div>
 
@@ -582,12 +576,55 @@ export function PatientPaperPdfView({
               <div className="text-[11px] font-bold text-slate-900">
                 A. Laboratory Profile{" "}
                 <span className="font-normal text-slate-500">
-                  (CBC, PT/PTT, INR, Kidney, Liver, Blood Group — Click to view
-                  uploaded reports)
+                  (Click to view uploaded reports)
                 </span>
               </div>
               <InlineAttachmentLinks items={byCategory("LAB")} />
             </div>
+            <table className="w-full table-fixed border-collapse text-[10px] text-slate-900">
+              <thead>
+                <tr className="bg-sky-50 text-left text-[#16325c]">
+                  {["left", "right"].map((side) => (
+                    <Fragment key={side}>
+                      <th className="w-[19%] border border-slate-300 px-1.5 py-0.5">
+                        Investigation
+                      </th>
+                      <th className="w-[24%] border border-slate-300 px-1.5 py-0.5">
+                        Result
+                      </th>
+                      <th className="w-[7%] border border-slate-300 px-1.5 py-0.5">
+                        Done
+                      </th>
+                    </Fragment>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {LAB_TEST_ROWS.map((row) => (
+                  <tr key={row[0].id}>
+                    {row.map((test) => {
+                      const result = formatLabResult(test, patient.labResults);
+                      return (
+                        <Fragment key={test.id}>
+                          <td className="border border-slate-300 px-1.5 py-0.5">
+                            <div className="font-semibold">{test.name}</div>
+                            <div className="text-[8px] text-slate-500">
+                              {test.units}
+                            </div>
+                          </td>
+                          <td className="border border-slate-300 px-1.5 py-0.5 font-semibold">
+                            {result}
+                          </td>
+                          <td className="border border-slate-300 px-1.5 py-0.5 text-center">
+                            <Checkbox checked={Boolean(result)} label="" />
+                          </td>
+                        </Fragment>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
             {/* B. Radiological & Imaging Profile */}
             <div className="space-y-2 border-t border-slate-200 pt-2">
@@ -720,6 +757,13 @@ export function PatientPaperPdfView({
                     label="Pending / Not Fit"
                   />
                 </div>
+                {/* Left blank on purpose: signed by hand. */}
+                <div className="pt-1">
+                  <div className="text-[11px] font-bold text-slate-900">
+                    Anesthetist Name &amp; Signature:
+                  </div>
+                  <div className="h-8 border-b border-dotted border-slate-500" />
+                </div>
               </div>
 
               <div className="col-span-2 space-y-1.5">
@@ -740,6 +784,11 @@ export function PatientPaperPdfView({
                     />
                   ))}
                 </div>
+                {byCategory("FUNDING").length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <InlineAttachmentLinks items={byCategory("FUNDING")} />
+                  </div>
+                )}
               </div>
             </div>
           </section>

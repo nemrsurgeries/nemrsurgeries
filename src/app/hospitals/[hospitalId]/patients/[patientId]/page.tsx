@@ -3,6 +3,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { auditLogs, patientAttachments, patientNotes, users } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
+import { normalizeLabResults } from "@/lib/labs";
 import { buildAttachmentOpenPath } from "@/lib/pdf-link";
 import { resolveHospital, resolvePatient } from "@/lib/slugs";
 import { AppHeader } from "@/components/AppHeader";
@@ -144,6 +145,7 @@ export default async function PatientDetailPage(props: {
     virologyChecked: patient.virologyChecked,
     virologyOptions: patient.virologyOptions ?? [],
     virologyOther: patient.virologyOther ?? "",
+    labResults: normalizeLabResults(patient.labResults),
     ecgStatus: patient.ecgStatus,
     echoPerformed: patient.echoPerformed,
     anestheticClearance: patient.anestheticClearance ?? "",

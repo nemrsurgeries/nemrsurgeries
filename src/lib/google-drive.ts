@@ -1,3 +1,4 @@
+import { formatLabResult, LAB_TESTS } from "@/lib/labs";
 import crypto from "crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -387,6 +388,7 @@ const CATEGORY_FOLDER_LABELS: Record<AttachmentCategory, string> = {
   CT_VIDEO: "CT Videos",
   ECG: "ECG",
   ECHO: "Echo",
+  FUNDING: "Funding",
 };
 
 export async function createGoogleDriveResumableUpload(params: {
@@ -639,6 +641,7 @@ function renderPatientSummaryHtml(
     ${row("CT Scan Evaluated", patient.ctScanEvaluated)}
     ${row("Virology Checked", patient.virologyChecked)}
     ${row("Virology Results", [...(patient.virologyOptions || []), ...(patient.virologyOther ? [patient.virologyOther] : [])].join(", "))}
+    ${LAB_TESTS.map((test) => row(test.units ? `${test.name} (${test.units})` : test.name, formatLabResult(test, patient.labResults ?? {}))).join("\n    ")}
     ${row("ECG Status", patient.ecgStatus)}
     ${row("Echo Performed", patient.echoPerformed)}
   </table>

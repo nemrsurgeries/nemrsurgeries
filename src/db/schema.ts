@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
+import type { LabResults } from "@/lib/labs";
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -149,6 +150,7 @@ export const patients = pgTable(
     virologyChecked: boolean("virology_checked").notNull().default(false),
     virologyOptions: jsonb("virology_options").$type<string[]>().notNull().default([]),
     virologyOther: text("virology_other"),
+    labResults: jsonb("lab_results").$type<Partial<LabResults>>().notNull().default({}),
     ecgStatus: text("ecg_status").$type<EcgStatus>().notNull().default("NOT_DONE"),
     echoPerformed: boolean("echo_performed").notNull().default(false),
 
@@ -187,7 +189,8 @@ export type AttachmentCategory =
   | "FOLLOWUP_XRAY"
   | "CT_VIDEO"
   | "ECG"
-  | "ECHO";
+  | "ECHO"
+  | "FUNDING";
 
 export type StorageProvider = "b2" | "cloudinary" | "neon" | "google_drive" | "local";
 

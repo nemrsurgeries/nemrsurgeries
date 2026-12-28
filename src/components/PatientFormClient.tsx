@@ -30,6 +30,7 @@ import {
   VIROLOGY_OPTIONS,
 } from "@/lib/constants";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { LabResultsFields } from "@/components/LabResultsFields";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import {
   DemographicsFields,
@@ -44,6 +45,7 @@ import {
   type AttachmentItem,
 } from "@/components/MediaUploadSection";
 import { PatientSummaryHeader } from "@/components/PatientSummaryHeader";
+import { compactLabResults, type LabResults } from "@/lib/labs";
 import { computeReadiness, isEchoRequired } from "@/lib/readiness";
 
 export interface PatientFormData {
@@ -74,6 +76,7 @@ export interface PatientFormData {
   virologyChecked: boolean;
   virologyOptions: string[];
   virologyOther: string;
+  labResults: LabResults;
   ecgStatus: EcgStatus;
   echoPerformed: boolean;
 
@@ -290,6 +293,7 @@ export function PatientFormClient({
           form.virologyChecked && form.virologyOptions.includes("Others")
             ? form.virologyOther || null
             : null,
+        labResults: compactLabResults(form.labResults),
         ecgStatus: form.ecgStatus,
         echoPerformed: form.echoPerformed,
 
@@ -701,8 +705,17 @@ export function PatientFormClient({
           <div className="px-4 py-2 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
             Labs &amp; virology
           </div>
-          {renderChecklistRow("LAB", "Lab results", {
-            hint: "CBC, INR, LFT, RFT, PT/PTT, blood group (images or PDFs)",
+          <LabResultsFields
+            values={form.labResults}
+            onChange={(id, value) =>
+              setForm((prev) => ({
+                ...prev,
+                labResults: { ...prev.labResults, [id]: value },
+              }))
+            }
+          />
+          {renderChecklistRow("LAB", "Lab reports", {
+            hint: "Photos or PDFs of the original reports",
           })}
 
           <div className="px-4 py-3 space-y-2.5">
@@ -755,6 +768,7 @@ export function PatientFormClient({
             Cardiac
           </div>
           {renderChecklistRow("ECG", "ECG", {
+            hint: "Attach a photo or PDF of the ECG",
             control: (
               <SegmentedControl
                 ariaLabel="ECG"
@@ -872,6 +886,11 @@ export function PatientFormClient({
                 </label>
               ))}
             </div>
+          </div>
+          <div className="md:col-span-2 -mx-4 -my-2">
+            {renderChecklistRow("FUNDING", "Funding documents", {
+              hint: "Attach a photo or PDF of the approval, insurance letter or receipt",
+            })}
           </div>
           <div className="md:col-span-2 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

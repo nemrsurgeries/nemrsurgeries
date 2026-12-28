@@ -9,6 +9,7 @@ import {
   buildPermanentAttachmentPath,
 } from "@/lib/pdf-link";
 import { resolveHospital, resolvePatient } from "@/lib/slugs";
+import { normalizeLabResults } from "@/lib/labs";
 import type { PatientFormData } from "@/components/PatientFormClient";
 import type { PaperAttachmentItem } from "@/components/PatientPaperPdfView";
 
@@ -118,6 +119,7 @@ export const loadPatientPaper = cache(async function loadPatientPaper(
     virologyChecked: patient.virologyChecked,
     virologyOptions: patient.virologyOptions ?? [],
     virologyOther: patient.virologyOther ?? "",
+    labResults: normalizeLabResults(patient.labResults),
     ecgStatus: patient.ecgStatus,
     echoPerformed: patient.echoPerformed,
     anestheticClearance: patient.anestheticClearance ?? "",

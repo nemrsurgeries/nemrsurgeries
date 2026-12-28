@@ -5,7 +5,9 @@ import { createPresignedDownloadUrl, readLocalObject } from "@/lib/storage";
 
 type AttachmentRow = typeof patientAttachments.$inferSelect;
 
-const FETCH_TIMEOUT_MS = 20_000;
+const FETCH_TIMEOUT_MS = 15_000;
+/** Leaves time to build the PDF within the route's 60-second limit. */
+const TOTAL_BUDGET_MS = 40_000;
 const CONCURRENCY = 5;
 
 async function readAttachmentBytes(att: AttachmentRow): Promise<Buffer> {
@@ -40,12 +42,12 @@ async function createPreview(att: AttachmentRow): Promise<Buffer> {
     .toBuffer();
 }
 
-function withTimeout<T>(promise: Promise<T>): Promise<T> {
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
       () => reject(new Error("Timed out loading attachment")),
-      FETCH_TIMEOUT_MS
+      ms
     );
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
@@ -61,10 +63,20 @@ export async function loadImagePreviews(
   const previews = new Map<string, Buffer>();
   const queue = attachments.filter((a) => a.mimeType.startsWith("image/"));
 
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+
   async function worker() {
     for (let att = queue.shift(); att; att = queue.shift()) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return;
       try {
-        previews.set(att.id, await withTimeout(createPreview(att)));
+        previews.set(
+          att.id,
+          await withTimeout(
+            createPreview(att),
+            Math.min(FETCH_TIMEOUT_MS, remaining)
+          )
+        );
       } catch (err) {
         console.error(`PDF preview failed for attachment ${att.id}:`, err);
       }
