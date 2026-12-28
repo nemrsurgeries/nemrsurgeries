@@ -649,6 +649,7 @@ function renderPatientSummaryHtml(
   <h2>5. Anesthesia &amp; Logistics</h2>
   <table>
     ${row("Anesthetic Clearance", patient.anestheticClearance)}
+    ${row("Anesthetist Name", patient.anesthetistName)}
     ${row("Funding Status", patient.fundingStatus)}
   </table>
 

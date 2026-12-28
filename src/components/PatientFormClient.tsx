@@ -33,6 +33,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LabResultsFields } from "@/components/LabResultsFields";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import {
+  AnesthetistNameField,
   DemographicsFields,
   FormSection,
   FractureFields,
@@ -81,6 +82,7 @@ export interface PatientFormData {
   echoPerformed: boolean;
 
   anestheticClearance: AnestheticClearance | "";
+  anesthetistName: string;
   fundingStatus: FundingStatus | "";
   caseStatus: CaseStatus;
   scheduledSurgeryDate: string;
@@ -298,6 +300,7 @@ export function PatientFormClient({
         echoPerformed: form.echoPerformed,
 
         anestheticClearance: form.anestheticClearance || null,
+        anesthetistName: form.anesthetistName.trim() || null,
         fundingStatus: form.fundingStatus || null,
         caseStatus: form.caseStatus,
         scheduledSurgeryDate: form.scheduledSurgeryDate || null,
@@ -853,6 +856,12 @@ export function PatientFormClient({
                 />
                 Pending / Not Fit
               </label>
+            </div>
+            <div className="pt-1.5">
+              <AnesthetistNameField
+                value={form.anesthetistName}
+                onChange={(value) => setField("anesthetistName", value)}
+              />
             </div>
           </div>
 

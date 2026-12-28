@@ -123,6 +123,7 @@ export const loadPatientPaper = cache(async function loadPatientPaper(
     ecgStatus: patient.ecgStatus,
     echoPerformed: patient.echoPerformed,
     anestheticClearance: patient.anestheticClearance ?? "",
+    anesthetistName: patient.anesthetistName ?? "",
     fundingStatus: patient.fundingStatus ?? "",
     caseStatus: patient.caseStatus ?? "PRE_OP",
     scheduledSurgeryDate: patient.scheduledSurgeryDate ?? "",

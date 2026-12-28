@@ -378,3 +378,34 @@ export function FractureFields({
     </div>
   );
 }
+
+/** Printed on the paper form next to a blank line for the signature. */
+export function AnesthetistNameField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <label
+        htmlFor="pf-anesthetist"
+        className={LABEL_CLASS}
+      >
+        Anesthetist Name
+      </label>
+      <input
+        id="pf-anesthetist"
+        type="text"
+        dir="auto"
+        maxLength={120}
+        autoComplete="off"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="e.g. Dr. Ahmed Hassan"
+        className={INPUT_CLASS}
+      />
+    </div>
+  );
+}

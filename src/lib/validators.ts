@@ -52,6 +52,7 @@ export const patientPayloadSchema = z.object({
   echoPerformed: z.boolean().optional().default(false),
 
   anestheticClearance: z.enum(["APPROVED", "PENDING_NOT_FIT"]).optional().nullable(),
+  anesthetistName: z.string().trim().max(120).optional().nullable(),
   fundingStatus: z
     .enum([
       "NAFAKET_EL_DAWLA",

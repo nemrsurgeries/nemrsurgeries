@@ -7,6 +7,7 @@ import { ArrowLeft, Loader2, Lock, Save } from "lucide-react";
 import { toast } from "sonner";
 import type { DoctorCaseRole } from "@/db/schema";
 import {
+  AnesthetistNameField,
   DemographicsFields,
   FormSection,
   FractureFields,
@@ -18,7 +19,8 @@ import {
   type FractureValues,
 } from "@/components/PatientFormSections";
 
-type QuickAddValues = DemographicsValues & FractureValues;
+type QuickAddValues = DemographicsValues &
+  FractureValues & { anesthetistName: string };
 
 const EMPTY: QuickAddValues = {
   patientName: "",
@@ -33,18 +35,19 @@ const EMPTY: QuickAddValues = {
   dateOfFracture: "",
   relevantMedicalHistory: "",
   pastSurgicalHistory: "",
+  anesthetistName: "",
 };
 
 const LATER_SECTIONS = [
   "3. Trauma & DM",
   "4. Labs & Imaging",
-  "5. Anesthesia",
+  "5. Clearance & Funding",
   "6. Case Summary",
 ];
 
 /**
- * New Patient page: the first two sections of the patient profile form
- * (same components as the edit page). Creating the patient opens the full
+ * New Patient page: the first two sections of the patient profile form plus
+ * the anesthetist's name (same components as the edit page). Creating the patient opens the full
  * profile, where the remaining sections are filled in as results arrive.
  */
 export function QuickAddPatientClient({
@@ -119,6 +122,7 @@ export function QuickAddPatientClient({
           dateOfFracture: values.dateOfFracture || null,
           relevantMedicalHistory: values.relevantMedicalHistory.trim() || null,
           pastSurgicalHistory: values.pastSurgicalHistory.trim() || null,
+          anesthetistName: values.anesthetistName.trim() || null,
         }),
       });
       const data = await res.json();
@@ -180,6 +184,13 @@ export function QuickAddPatientClient({
         />
       </FormSection>
 
+      <FormSection id="sec-anesthesia" title="Anesthesia (Optional)">
+        <AnesthetistNameField
+          value={values.anesthetistName}
+          onChange={(value) => setField("anesthetistName", value)}
+        />
+      </FormSection>
+
       {/* Sections that unlock after the profile exists */}
       <div className="rounded-2xl border border-dashed border-slate-300 px-5 py-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -193,8 +204,8 @@ export function QuickAddPatientClient({
           ))}
         </div>
         <p className="text-xs text-slate-500 mt-2">
-          Trauma screen, labs &amp; imaging uploads, anesthesia, funding and the
-          case summary are filled in on the patient&apos;s profile after you
+          Trauma screen, labs &amp; imaging uploads, anesthetic clearance, funding
+          and the case summary are filled in on the patient&apos;s profile after you
           create it.
         </p>
       </div>

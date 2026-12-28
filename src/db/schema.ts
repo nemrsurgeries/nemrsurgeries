@@ -156,6 +156,7 @@ export const patients = pgTable(
 
     // 5. Anesthesia Fitness & Administrative Logistics
     anestheticClearance: text("anesthetic_clearance").$type<AnestheticClearance>(),
+    anesthetistName: text("anesthetist_name"),
     fundingStatus: text("funding_status").$type<FundingStatus>(),
     caseStatus: text("case_status").$type<CaseStatus>().notNull().default("PRE_OP"),
     scheduledSurgeryDate: text("scheduled_surgery_date"),

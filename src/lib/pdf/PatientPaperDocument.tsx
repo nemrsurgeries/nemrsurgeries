@@ -705,18 +705,15 @@ function PatientPaperDocument({
                   Pending / Not Fit
                 </Checkbox>
               </View>
+              <View style={[s.row, { marginTop: 5, alignItems: "flex-end" }]}>
+                <Text style={s.bold}>Anesthetist Name:</Text>
+                <Text style={s.fieldValue}>{patient.anesthetistName || " "}</Text>
+              </View>
               {/* Left blank on purpose: signed by hand. */}
-              <Text style={[s.bold, { marginTop: 5 }]}>
-                Anesthetist Name & Signature:
-              </Text>
-              <View
-                style={{
-                  height: 24,
-                  borderBottomWidth: 1,
-                  borderBottomStyle: "dotted",
-                  borderBottomColor: MUTED,
-                }}
-              />
+              <View style={[s.row, { height: 23, alignItems: "flex-end" }]}>
+                <Text style={s.bold}>Signature:</Text>
+                <Text style={s.fieldValue}> </Text>
+              </View>
             </View>
             <View style={{ width: "62%" }}>
               <Text style={s.bold}>Funding / Financial Status:</Text>

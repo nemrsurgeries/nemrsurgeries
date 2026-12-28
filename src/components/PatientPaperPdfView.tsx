@@ -740,12 +740,19 @@ export function PatientPaperPdfView({
                     label="Pending / Not Fit"
                   />
                 </div>
+                <div className="pt-1 flex items-end gap-1.5 text-[11px] text-slate-900">
+                  <span className="font-bold shrink-0">Anesthetist Name:</span>
+                  <span
+                    dir="auto"
+                    className="flex-1 min-w-0 min-h-[17px] break-words border-b border-dotted border-slate-500"
+                  >
+                    {patient.anesthetistName}
+                  </span>
+                </div>
                 {/* Left blank on purpose: signed by hand. */}
-                <div className="pt-1">
-                  <div className="text-[11px] font-bold text-slate-900">
-                    Anesthetist Name &amp; Signature:
-                  </div>
-                  <div className="h-8 border-b border-dotted border-slate-500" />
+                <div className="h-8 flex items-end gap-1.5 text-[11px] text-slate-900">
+                  <span className="font-bold shrink-0">Signature:</span>
+                  <span className="flex-1 border-b border-dotted border-slate-500" />
                 </div>
               </div>
 
