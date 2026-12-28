@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { patientAttachments } from "@/db/schema";
 import { getCurrentUser, verifyHospitalAccess } from "@/lib/auth";
+import { contentDisposition } from "@/lib/content-disposition";
 import { verifyAttachmentAccessToken } from "@/lib/pdf-link";
 import { fetchGoogleDriveFileStream } from "@/lib/google-drive";
 import { createPresignedDownloadUrl } from "@/lib/storage";
@@ -88,8 +89,10 @@ export async function GET(
       const contentRange = driveRes.headers.get("content-range");
       if (contentRange) headers.set("Content-Range", contentRange);
       headers.set("Accept-Ranges", "bytes");
-      const safeFileName = att.fileName.replace(/["\r\n]/g, "_");
-      headers.set("Content-Disposition", `inline; filename="${safeFileName}"`);
+      headers.set(
+        "Content-Disposition",
+        contentDisposition("inline", att.fileName)
+      );
       headers.set("Cache-Control", "private, max-age=300");
 
       return new Response(driveRes.body, {

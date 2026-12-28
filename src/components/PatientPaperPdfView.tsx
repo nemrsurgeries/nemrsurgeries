@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   CheckCircle2,
+  Download,
   ExternalLink,
   FileText,
   Film,
@@ -18,6 +20,10 @@ import {
 } from "@/lib/constants";
 import type { PatientFormData } from "@/components/PatientFormClient";
 import { isLocationUrl } from "@/components/HospitalLocationLink";
+import {
+  buildAppendixItems,
+  formatAttachmentChipLabel,
+} from "@/lib/paper-labels";
 import { computeReadiness } from "@/lib/readiness";
 
 export interface PaperAttachmentItem {
@@ -39,16 +45,6 @@ interface PatientPaperPdfViewProps {
   patient: PatientFormData;
   attachments: PaperAttachmentItem[];
 }
-
-const CATEGORY_LABELS: Record<AttachmentCategory, string> = {
-  LAB: "Laboratory Results",
-  PRE_XRAY: "Pre-Reduction X-Ray",
-  POST_XRAY: "Post-Reduction X-Ray",
-  FOLLOWUP_XRAY: "New / Follow-up X-Ray",
-  CT_VIDEO: "CT Scan / Videos",
-  ECG: "ECG",
-  ECHO: "Echocardiography",
-};
 
 function Checkbox({
   checked,
@@ -95,36 +91,6 @@ function DottedField({
       )}
     </div>
   );
-}
-
-function formatAttachmentChipLabel(
-  att: PaperAttachmentItem,
-  index: number
-): string {
-  const num = index + 1;
-  const isVideo = att.mimeType.startsWith("video/");
-  const isPdf = att.mimeType === "application/pdf";
-
-  switch (att.category) {
-    case "LAB":
-      return isPdf ? `Lab PDF ${num}` : `Lab ${num}`;
-    case "PRE_XRAY":
-    case "POST_XRAY":
-    case "FOLLOWUP_XRAY":
-      return isVideo ? `X-Ray Video ${num}` : `X-Ray ${num}`;
-    case "CT_VIDEO":
-      return isVideo
-        ? `CT Video ${num}`
-        : isPdf
-        ? `CT Report ${num}`
-        : `CT Image ${num}`;
-    case "ECG":
-      return isPdf ? `ECG PDF ${num}` : `ECG ${num}`;
-    case "ECHO":
-      return isPdf ? `Echo PDF ${num}` : `Echo ${num}`;
-    default:
-      return `File ${num}`;
-  }
 }
 
 function InlineAttachmentLinks({
@@ -237,6 +203,10 @@ export function PatientPaperPdfView({
 
   const profileHref = `/hospitals/${hospitalSlug}/patients/${patientSlug}`;
 
+  const downloadHref = `/api/hospitals/${hospitalId}/patients/${patient.id}/pdf${
+    includeMediaAppendix ? "" : "?appendix=0"
+  }`;
+
   // The PDF opens in its own tab from the profile, so "Close" returns the
   // user to the profile they already have open. If the browser refuses to
   // close the tab (e.g. it was opened directly), fall back to navigating.
@@ -337,10 +307,24 @@ export function PatientPaperPdfView({
           <button
             type="button"
             onClick={() => window.print()}
+            title="Print on paper. To share the file, use Download PDF: some phones remove links when printing."
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#16325c] text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+          >
+            <Printer className="w-3.5 h-3.5" /> Print
+          </button>
+          {/* A plain link: the server answers with a file download, which works
+              in every browser, including iOS Safari. */}
+          <a
+            href={downloadHref}
+            onClick={() =>
+              toast.info("Preparing PDF…", {
+                description: "The download starts in a few seconds.",
+              })
+            }
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#16325c] hover:bg-[#1e4278] text-white text-xs font-semibold shadow-xs transition cursor-pointer whitespace-nowrap"
           >
-            <Printer className="w-3.5 h-3.5" /> Save / Print Paper PDF
-          </button>
+            <Download className="w-3.5 h-3.5" /> Download PDF
+          </a>
         </div>
       </div>
 
@@ -819,7 +803,7 @@ export function PatientPaperPdfView({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {attachments.map((att) => {
+              {buildAppendixItems(attachments).map(({ att, section, label, fileName }) => {
                 const isImage = att.mimeType.startsWith("image/");
                 const isVideo = att.mimeType.startsWith("video/");
                 return (
@@ -835,7 +819,7 @@ export function PatientPaperPdfView({
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={att.previewUrl}
-                          alt={att.fileName}
+                          alt={`${section}: ${label}`}
                           className="max-h-36 w-full object-contain"
                         />
                       </div>
@@ -856,10 +840,11 @@ export function PatientPaperPdfView({
                     )}
                     <div className="px-2.5 py-1.5 border-t border-slate-200 bg-slate-50/70">
                       <div className="text-[9.5px] font-bold uppercase tracking-wide text-[#16325c]">
-                        {CATEGORY_LABELS[att.category]}
+                        {section}
                       </div>
                       <div className="text-[10.5px] font-medium text-slate-800 truncate underline decoration-sky-400">
-                        {att.fileName}
+                        {label}
+                        {fileName ? ` • ${fileName}` : ""}
                       </div>
                     </div>
                   </a>

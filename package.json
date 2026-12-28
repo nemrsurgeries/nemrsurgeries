@@ -19,6 +19,7 @@
     "@neon/config": "^1.13.0",
     "@neon/env": "^2.1.20",
     "@neondatabase/serverless": "^0.10.4",
+    "@react-pdf/renderer": "^4.9.2",
     "drizzle-orm": "^0.40.0",
     "files-sdk": "^3.2.1",
     "lucide-react": "^0.475.0",
@@ -26,6 +27,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-zoom-pan-pinch": "^4.4.0",
+    "sharp": "^0.35.6",
     "sonner": "^2.0.8",
     "zod": "^3.24.2"
   },

@@ -1,0 +1,691 @@
+import path from "path";
+import type { ReactNode } from "react";
+import {
+  Document,
+  Font,
+  Image,
+  Link,
+  Page,
+  Path,
+  StyleSheet,
+  Svg,
+  Text,
+  View,
+  renderToBuffer,
+} from "@react-pdf/renderer";
+import type { AttachmentCategory } from "@/db/schema";
+import {
+  CASE_STATUS_META,
+  formatDoctorCaseRole,
+  FUNDING_OPTIONS,
+} from "@/lib/constants";
+import { buildAppendixItems, formatAttachmentChipLabel } from "@/lib/paper-labels";
+import { computeReadiness } from "@/lib/readiness";
+import type { PatientFormData } from "@/components/PatientFormClient";
+import type { PaperAttachmentItem } from "@/components/PatientPaperPdfView";
+
+const fontFile = (name: string) =>
+  path.join(process.cwd(), "src", "assets", "fonts", name);
+
+Font.register({
+  family: "Jakarta",
+  fonts: [
+    { src: fontFile("jakarta-400.ttf"), fontWeight: 400 },
+    { src: fontFile("jakarta-700.ttf"), fontWeight: 700 },
+    { src: fontFile("jakarta-800.ttf"), fontWeight: 800 },
+  ],
+});
+Font.register({
+  family: "CairoArabic",
+  fonts: [
+    { src: fontFile("cairo-arabic-400.ttf"), fontWeight: 400 },
+    { src: fontFile("cairo-arabic-700.ttf"), fontWeight: 700 },
+  ],
+});
+// Last resort for symbols the other two lack (≥, →, ½ ...).
+Font.register({
+  family: "DejaVu",
+  fonts: [
+    { src: fontFile("DejaVuSans.ttf"), fontWeight: 400 },
+    { src: fontFile("DejaVuSans-Bold.ttf"), fontWeight: 700 },
+  ],
+});
+// Never split names or clinical terms with a hyphen.
+Font.registerHyphenationCallback((word) => [word]);
+
+const NAVY = "#16325c";
+const INK = "#0f172a";
+const MUTED = "#64748b";
+const LINE = "#cbd5e1";
+const SKY = "#7dd3fc";
+
+const s = StyleSheet.create({
+  page: {
+    paddingTop: 20,
+    paddingBottom: 34,
+    paddingHorizontal: 30,
+    fontFamily: ["Jakarta", "CairoArabic", "DejaVu"],
+    fontSize: 8.5,
+    color: INK,
+  },
+  bold: { fontWeight: 700 },
+  row: { flexDirection: "row" },
+  banner: {
+    backgroundColor: NAVY,
+    borderRadius: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    color: "#ffffff",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  bannerTitle: { fontSize: 13, fontWeight: 800 },
+  bannerSub: { fontSize: 8, color: "#bae6fd", marginTop: 3 },
+  readiness: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderRadius: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  badge: {
+    fontSize: 8,
+    fontWeight: 700,
+    backgroundColor: NAVY,
+    color: "#ffffff",
+    borderRadius: 3,
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    marginLeft: 6,
+  },
+  section: {
+    marginTop: 5,
+    borderWidth: 1,
+    borderColor: LINE,
+    borderRadius: 4,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+  },
+  heading: {
+    fontSize: 9,
+    fontWeight: 800,
+    color: NAVY,
+    borderBottomWidth: 1,
+    borderBottomColor: "#38a0d8",
+    paddingBottom: 2,
+    marginBottom: 4,
+  },
+  fieldValue: {
+    flex: 1,
+    borderBottomWidth: 1,
+    borderBottomStyle: "dotted",
+    borderBottomColor: "#94a3b8",
+    marginLeft: 4,
+    paddingHorizontal: 3,
+    paddingBottom: 1,
+  },
+  box: {
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: LINE,
+    borderRadius: 3,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+    marginTop: 3,
+    minHeight: 22,
+  },
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: "#e2e8f0",
+    marginTop: 5,
+    paddingTop: 5,
+  },
+  chip: {
+    borderWidth: 1,
+    borderColor: SKY,
+    backgroundColor: "#f0f9ff",
+    borderRadius: 3,
+    paddingVertical: 2,
+    paddingHorizontal: 5,
+    marginRight: 4,
+    marginTop: 3,
+    fontSize: 8,
+    fontWeight: 700,
+    color: NAVY,
+    textDecoration: "underline",
+  },
+  footer: {
+    position: "absolute",
+    bottom: 14,
+    left: 30,
+    right: 30,
+    borderTopWidth: 1,
+    borderTopColor: LINE,
+    paddingTop: 5,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    fontSize: 7,
+    color: MUTED,
+  },
+  card: {
+    width: "48.8%",
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: LINE,
+    borderRadius: 4,
+    textDecoration: "none",
+    color: INK,
+  },
+  cardMedia: {
+    height: 178,
+    backgroundColor: "#f1f5f9",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 4,
+  },
+  cardCaption: {
+    borderTopWidth: 1,
+    borderTopColor: LINE,
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+  },
+});
+
+function Checkbox({
+  checked,
+  children,
+}: {
+  checked: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <View style={[s.row, { alignItems: "center", marginTop: 3, marginRight: 12 }]}>
+      <View
+        style={{
+          width: 10,
+          height: 10,
+          borderWidth: 1,
+          borderRadius: 2,
+          borderColor: checked ? NAVY : MUTED,
+          backgroundColor: checked ? NAVY : "#ffffff",
+          marginRight: 5,
+        }}
+      >
+        {checked && (
+          <Svg viewBox="0 0 10 10" style={{ width: 8, height: 8 }}>
+            <Path
+              d="M2 5.2 L4.2 7.4 L8 2.8"
+              stroke="#ffffff"
+              strokeWidth={1.6}
+              fill="none"
+            />
+          </Svg>
+        )}
+      </View>
+      <Text>{children}</Text>
+    </View>
+  );
+}
+
+function Field({
+  label,
+  value,
+  suffix,
+  width,
+}: {
+  label: string;
+  value?: string | null;
+  suffix?: string;
+  width: string | number;
+}) {
+  return (
+    <View style={[s.row, { width, paddingRight: 10, marginBottom: 2 }]}>
+      <Text style={s.bold}>{label}</Text>
+      <Text style={s.fieldValue}>{value?.trim() || " "}</Text>
+      {suffix && <Text style={{ marginLeft: 4 }}>{suffix}</Text>}
+    </View>
+  );
+}
+
+/** Rough check for free text too tall to be kept on a single page. */
+function isVeryLong(text: string): boolean {
+  const lines = text
+    .split("\n")
+    .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 55)), 0);
+  return lines > 40;
+}
+
+/** Moves to the next page as a whole instead of being cut, unless `splittable`. */
+function Section({
+  title,
+  splittable = false,
+  children,
+}: {
+  title: string;
+  splittable?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <View style={s.section} wrap={splittable}>
+      <Text style={s.heading}>{title.toUpperCase()}</Text>
+      {children}
+    </View>
+  );
+}
+
+function TextBox({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ marginBottom: 3 }}>
+      <Text style={s.bold}>{label}</Text>
+      <Text style={s.box}>{value.trim() || "—"}</Text>
+    </View>
+  );
+}
+
+function Chips({ items }: { items: PaperAttachmentItem[] }) {
+  if (items.length === 0) {
+    return (
+      <Text style={{ color: "#94a3b8", fontSize: 8, marginTop: 4 }}>
+        No files
+      </Text>
+    );
+  }
+  return (
+    <View style={[s.row, { flexWrap: "wrap" }]}>
+      {items.map((att, i) => (
+        <Link key={att.id} src={att.permanentUrl} style={s.chip}>
+          {formatAttachmentChipLabel(att, i)}
+        </Link>
+      ))}
+    </View>
+  );
+}
+
+export interface PatientPaperDocumentProps {
+  title: string;
+  hospitalName: string;
+  hospitalLocation: string | null;
+  patient: PatientFormData;
+  attachments: PaperAttachmentItem[];
+  includeAppendix: boolean;
+  /** JPEG previews by attachment id. */
+  previews: Map<string, Buffer>;
+}
+
+function PatientPaperDocument({
+  title,
+  hospitalName,
+  hospitalLocation,
+  patient,
+  attachments,
+  includeAppendix,
+  previews,
+}: PatientPaperDocumentProps) {
+  const byCategory = (cat: AttachmentCategory) =>
+    attachments.filter((a) => a.category === cat);
+
+  const parsedAge = patient.age.trim() ? Number(patient.age) : NaN;
+  const readiness = computeReadiness({
+    age: Number.isNaN(parsedAge) ? null : parsedAge,
+    preReductionXrayReviewed: patient.preReductionXrayReviewed,
+    virologyChecked: patient.virologyChecked,
+    ecgStatus: patient.ecgStatus,
+    echoPerformed: patient.echoPerformed,
+    anestheticClearance: patient.anestheticClearance,
+    fundingStatus: patient.fundingStatus,
+  });
+
+  const statusLabel =
+    patient.caseStatus && patient.caseStatus !== "PRE_OP"
+      ? CASE_STATUS_META[patient.caseStatus]?.label
+      : null;
+  const role = formatDoctorCaseRole(patient.doctorRole, patient.doctorRoleOther);
+  const exportedAt = new Date().toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Africa/Cairo",
+  });
+  const location = hospitalLocation?.trim() ?? "";
+  const locationIsUrl = /^https?:\/\//i.test(location);
+  const ecgLabel = { NORMAL: "Normal", ABNORMAL: "Abnormal", NOT_DONE: "Not Done" }[
+    patient.ecgStatus
+  ];
+
+  const footer = (
+    <View style={s.footer} fixed>
+      <Text>Preoperative Patient Preparation Form | Confidential</Text>
+      <Text
+        render={({ pageNumber, totalPages }) =>
+          `${hospitalName} • Page ${pageNumber} of ${totalPages}`
+        }
+      />
+    </View>
+  );
+
+  return (
+    <Document title={title} author={hospitalName} creator="NemrSurgeries" language="en">
+      <Page size="A4" style={s.page}>
+        <View style={s.banner}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.bannerTitle}>
+              PREOPERATIVE PATIENT PREPARATION & WORKFLOW FORM
+            </Text>
+            <Text style={s.bannerSub}>
+              Department of Orthopedics • {hospitalName}
+              {location && !locationIsUrl ? ` (${location})` : ""}
+              {locationIsUrl ? " • " : ""}
+              {locationIsUrl ? (
+                <Link src={location} style={{ color: "#e0f2fe" }}>
+                  Hospital Map
+                </Link>
+              ) : (
+                ""
+              )}
+              {" • Mandatory Pre-Op Assessment"}
+            </Text>
+          </View>
+          {patient.mrnId ? (
+            <Text style={{ marginLeft: 12, fontWeight: 700 }}>
+              MRN / ID: {patient.mrnId}
+            </Text>
+          ) : null}
+        </View>
+
+        <View
+          style={[
+            s.readiness,
+            readiness.ready
+              ? { borderColor: "#059669", backgroundColor: "#ecfdf5", color: "#064e3b" }
+              : { borderColor: "#f59e0b", backgroundColor: "#fffbeb", color: "#78350f" },
+          ]}
+        >
+          <Text style={{ flex: 1 }}>
+            <Text style={s.bold}>
+              {readiness.ready
+                ? "READY FOR OR"
+                : `NOT READY FOR OR (${readiness.done}/${readiness.total} checks complete):`}
+            </Text>
+            {readiness.ready
+              ? ` — all ${readiness.total} pre-op checks complete`
+              : ` ${readiness.missing.map((m) => m.message).join(" · ")}`}
+          </Text>
+          {statusLabel ? (
+            <Text style={s.badge}>{statusLabel}</Text>
+          ) : null}
+          {patient.scheduledSurgeryDate ? (
+            <Text style={s.badge}>OR: {patient.scheduledSurgeryDate}</Text>
+          ) : null}
+        </View>
+
+        <Section title="1. Patient Identification & Clinical Demographics">
+          <View style={s.row}>
+            <Field label="Patient Name:" value={patient.patientName} width="54%" />
+            <Field label="Age:" value={patient.age} suffix="Yrs" width="16%" />
+            <Field label="Phone No:" value={patient.phoneNo} width="30%" />
+          </View>
+          <View style={s.row}>
+            <View style={[s.row, { width: "40%" }]}>
+              <Text style={[s.bold, { marginTop: 3, marginRight: 6 }]}>
+                Limb / Dominance:
+              </Text>
+              <Checkbox checked={patient.limbDominance === "RIGHT"}>Right</Checkbox>
+              <Checkbox checked={patient.limbDominance === "LEFT"}>Left</Checkbox>
+            </View>
+            <Field label="Date of Admission:" value={patient.dateOfAdmission} width="30%" />
+            <Field label="MRN / ID:" value={patient.mrnId} width="30%" />
+          </View>
+        </Section>
+
+        <Section
+          title="2. Fracture Details & Clinical History"
+          splittable={[
+            patient.fractureDescription,
+            patient.relevantMedicalHistory,
+            patient.pastSurgicalHistory,
+          ].some(isVeryLong)}
+        >
+          <View style={s.row}>
+            <View style={{ width: "50%", paddingRight: 8 }}>
+              <TextBox
+                label="Fracture Description & Classification:"
+                value={patient.fractureDescription}
+              />
+              <Field label="Date of Fracture:" value={patient.dateOfFracture} width="100%" />
+            </View>
+            <View style={{ width: "50%", paddingLeft: 8 }}>
+              <TextBox
+                label="Relevant Medical History:"
+                value={patient.relevantMedicalHistory}
+              />
+              <TextBox
+                label="Past Surgical History:"
+                value={patient.pastSurgicalHistory}
+              />
+            </View>
+          </View>
+        </Section>
+
+        <Section title="3. Trauma Triage & Comorbidity Screen">
+          <View style={s.row}>
+            <View style={{ width: "50%" }}>
+              <Text style={s.bold}>Road Traffic Accident (RTA) Screen:</Text>
+              <Checkbox checked={patient.rtaFastScanPerformed}>
+                FAST Scan Performed
+              </Checkbox>
+              <Checkbox checked={patient.rtaSurgicallyFree}>
+                Surgically Free of Abd / Chest Trauma
+              </Checkbox>
+            </View>
+            <View style={{ width: "50%", paddingLeft: 8 }}>
+              <Text style={s.bold}>Diabetes Mellitus Status:</Text>
+              <View style={[s.row, { marginBottom: 3 }]}>
+                <Checkbox checked={patient.diabetesStatus === "NON_DIABETIC"}>
+                  Non-Diabetic
+                </Checkbox>
+                <Checkbox checked={patient.diabetesStatus === "DIABETIC"}>
+                  Diabetic
+                </Checkbox>
+              </View>
+              <Field
+                label="HbA1c:"
+                value={patient.diabetesStatus === "DIABETIC" ? patient.hba1c : ""}
+                suffix="%"
+                width={110}
+              />
+            </View>
+          </View>
+        </Section>
+
+        <Section title="4. Preoperative Investigations & Laboratory Results">
+          <Text>
+            <Text style={s.bold}>A. Laboratory Profile </Text>
+            <Text style={{ color: MUTED }}>
+              (CBC, PT/PTT, INR, Kidney, Liver, Blood Group — tap to open reports)
+            </Text>
+          </Text>
+          <Chips items={byCategory("LAB")} />
+
+          <View style={s.divider}>
+            <Text>
+              <Text style={s.bold}>B. Radiological & Imaging Profile </Text>
+              <Text style={{ color: MUTED }}>(tap to open X-rays / CT videos)</Text>
+            </Text>
+            <View style={[s.row, { flexWrap: "wrap" }]}>
+              {(
+                [
+                  ["PRE_XRAY", patient.preReductionXrayReviewed, "Pre-Reduction X-Ray Reviewed"],
+                  ["POST_XRAY", patient.postReductionXrayReviewed, "Post-Reduction X-Ray Reviewed"],
+                  ["FOLLOWUP_XRAY", patient.followupXrayReviewed, "New / Follow-up X-Ray Reviewed"],
+                  ["CT_VIDEO", patient.ctScanEvaluated, "CT Scan Performed / Evaluated"],
+                ] as const
+              ).map(([category, checked, label]) => (
+                <View key={category} style={{ width: "50%", paddingRight: 8, marginTop: 3 }}>
+                  <Checkbox checked={checked}>{label}</Checkbox>
+                  <View style={{ paddingLeft: 15 }}>
+                    <Chips items={byCategory(category)} />
+                  </View>
+                </View>
+              ))}
+            </View>
+            <View style={{ marginTop: 4 }}>
+              <Checkbox checked={patient.virologyChecked}>
+                <Text style={s.bold}>Virology Checked: </Text>
+                {patient.virologyChecked
+                  ? (patient.virologyOptions.length > 0
+                      ? patient.virologyOptions.join(", ")
+                      : "Checked (No specific markers selected)") +
+                    (patient.virologyOther ? ` — ${patient.virologyOther}` : "")
+                  : "Not checked"}
+              </Checkbox>
+            </View>
+          </View>
+
+          <View style={s.divider}>
+            <Text style={s.bold}>C. Cardiac & Special Workup</Text>
+            <View style={s.row}>
+              <View style={{ width: "50%", paddingRight: 8 }}>
+                <Checkbox checked={patient.ecgStatus !== "NOT_DONE"}>
+                  ECG Performed & Evaluated{" "}
+                  <Text style={[s.bold, { color: NAVY }]}>({ecgLabel})</Text>
+                </Checkbox>
+                <View style={{ paddingLeft: 15 }}>
+                  <Chips items={byCategory("ECG")} />
+                </View>
+              </View>
+              <View style={{ width: "50%" }}>
+                <Checkbox checked={patient.echoPerformed}>
+                  {"Echocardiography (Mandatory if Age > 60 yrs)"}
+                </Checkbox>
+                <View style={{ paddingLeft: 15 }}>
+                  {readiness.echoRequired ? (
+                    <Text style={[s.bold, { color: "#b91c1c", marginTop: 3 }]}>
+                      Required: patient age is over 60 years
+                    </Text>
+                  ) : null}
+                  <Chips items={byCategory("ECHO")} />
+                </View>
+              </View>
+            </View>
+          </View>
+        </Section>
+
+        <Section title="5. Anesthesia Fitness & Administrative Logistics">
+          <View style={s.row}>
+            <View style={{ width: "28%" }}>
+              <Text style={s.bold}>Anesthetic Clearance:</Text>
+              <Checkbox checked={patient.anestheticClearance === "APPROVED"}>
+                Approved (Fit)
+              </Checkbox>
+              <Checkbox checked={patient.anestheticClearance === "PENDING_NOT_FIT"}>
+                Pending / Not Fit
+              </Checkbox>
+            </View>
+            <View style={{ width: "72%" }}>
+              <Text style={s.bold}>Funding / Financial Status:</Text>
+              <View style={[s.row, { flexWrap: "wrap" }]}>
+                {FUNDING_OPTIONS.map((opt) => (
+                  <View key={opt.value} style={{ width: "50%" }}>
+                    <Checkbox checked={patient.fundingStatus === opt.value}>
+                      {opt.label} ({opt.arabic})
+                    </Checkbox>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+        </Section>
+
+        <Section
+          title="6. Case Summary & Surgical Plan"
+          splittable={isVeryLong(patient.caseSummary)}
+        >
+          <Text style={[s.box, { marginTop: 0, minHeight: 32 }]}>
+            {patient.caseSummary.trim() || "—"}
+          </Text>
+          <View
+            style={[
+              s.row,
+              { justifyContent: "space-between", marginTop: 5, fontSize: 7.5, color: MUTED },
+            ]}
+          >
+            <Text style={{ flex: 1 }}>
+              Prepared by: <Text style={s.bold}>{patient.createdByName || "—"}</Text>
+              {role ? ` (${role})` : ""}
+              {patient.updatedByName ? ` • Updated by: ${patient.updatedByName}` : ""}
+            </Text>
+            <Text>Exported: {exportedAt}</Text>
+          </View>
+        </Section>
+        {footer}
+      </Page>
+
+      {includeAppendix && attachments.length > 0 ? (
+        <Page size="A4" style={s.page}>
+          <View style={s.banner}>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.bannerTitle, { fontSize: 11 }]}>
+                CLINICAL MEDIA & ATTACHMENTS APPENDIX
+              </Text>
+              <Text style={s.bannerSub}>
+                Patient: {patient.patientName}
+                {patient.mrnId ? ` (MRN: ${patient.mrnId})` : ""} • Tap any item to
+                open it in full resolution
+              </Text>
+            </View>
+            <Text style={s.bold}>
+              {attachments.length} {attachments.length === 1 ? "File" : "Files"}
+            </Text>
+          </View>
+          <View style={[s.row, { flexWrap: "wrap", justifyContent: "space-between" }]}>
+            {buildAppendixItems(attachments).map(({ att, section, label, fileName }) => {
+              const preview = previews.get(att.id);
+              const placeholder = att.mimeType.startsWith("video/")
+                ? "Tap to play video"
+                : att.mimeType.startsWith("image/")
+                ? "Preview unavailable — tap to open image"
+                : "Tap to open document";
+              return (
+                <Link key={att.id} src={att.permanentUrl} style={s.card} wrap={false}>
+                  <View style={s.cardMedia}>
+                    {preview ? (
+                      // eslint-disable-next-line jsx-a11y/alt-text
+                      <Image
+                        src={{ data: preview, format: "jpg" }}
+                        style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                      />
+                    ) : (
+                      <Text style={[s.bold, { color: NAVY }]}>{placeholder}</Text>
+                    )}
+                  </View>
+                  <View style={s.cardCaption}>
+                    <Text style={{ fontSize: 7, color: MUTED }}>{section}</Text>
+                    <Text style={[s.bold, { color: NAVY, marginTop: 1 }]}>
+                      {label}
+                      {fileName ? ` • ${fileName}` : ""}
+                    </Text>
+                  </View>
+                </Link>
+              );
+            })}
+          </View>
+          {footer}
+        </Page>
+      ) : null}
+    </Document>
+  );
+}
+
+export function renderPatientPaperPdf(
+  props: PatientPaperDocumentProps
+): Promise<Buffer> {
+  return renderToBuffer(<PatientPaperDocument {...props} />);
+}
