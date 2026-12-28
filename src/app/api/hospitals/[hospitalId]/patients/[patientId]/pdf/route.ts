@@ -49,6 +49,7 @@ export async function GET(
       attachments: paper.attachments,
       includeAppendix,
       previews,
+      preparedBy: paper.user.fullName,
       code,
       issuedAt,
       verifyUrl: `${paper.origin}/verify`,

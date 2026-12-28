@@ -25,7 +25,7 @@ export default async function PatientPaperPdfPage({ params }: PageProps) {
   if (paper.error === "forbidden") redirect("/hospitals");
   if (paper.error) notFound();
 
-  const { hospital, patient, patientSlug, attachments } = paper;
+  const { hospital, patient, patientSlug, attachments, user } = paper;
   return (
     <PatientPaperPdfView
       hospitalId={hospital.id}
@@ -35,6 +35,7 @@ export default async function PatientPaperPdfPage({ params }: PageProps) {
       hospitalLocation={hospital.location}
       patient={patient}
       attachments={attachments}
+      preparedBy={user.fullName}
     />
   );
 }

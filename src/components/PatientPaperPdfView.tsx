@@ -12,7 +12,6 @@ import {
 import type { AttachmentCategory } from "@/db/schema";
 import {
   CASE_STATUS_META,
-  formatDoctorCaseRole,
   FUNDING_OPTIONS,
 } from "@/lib/constants";
 import { DownloadPdfButton, PrintPdfButton } from "@/components/DownloadPdfButton";
@@ -44,6 +43,8 @@ interface PatientPaperPdfViewProps {
   hospitalLocation: string | null;
   patient: PatientFormData;
   attachments: PaperAttachmentItem[];
+  /** The signed-in doctor. */
+  preparedBy: string;
 }
 
 function Checkbox({
@@ -144,6 +145,7 @@ export function PatientPaperPdfView({
   hospitalLocation,
   patient,
   attachments,
+  preparedBy,
 }: PatientPaperPdfViewProps) {
   const [includeMediaAppendix, setIncludeMediaAppendix] = useState(true);
 
@@ -804,16 +806,11 @@ export function PatientPaperPdfView({
             </div>
             <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1">
               <span>
-                Prepared by: <strong>{patient.createdByName || "—"}</strong>
-                {formatDoctorCaseRole(
-                  patient.doctorRole,
-                  patient.doctorRoleOther
-                )
-                  ? ` (${formatDoctorCaseRole(patient.doctorRole, patient.doctorRoleOther)})`
-                  : ""}
-                {patient.updatedByName
-                  ? ` • Updated by: ${patient.updatedByName}`
-                  : ""}
+                Prepared by:{" "}
+                <strong>
+                  <bdi>{preparedBy}</bdi>
+                </strong>{" "}
+                | NemrSurgeries platform
               </span>
               <span className="font-mono" suppressHydrationWarning>
                 Exported: {exportedAt}

@@ -17,7 +17,6 @@ import QRCode from "qrcode";
 import type { AttachmentCategory } from "@/db/schema";
 import {
   CASE_STATUS_META,
-  formatDoctorCaseRole,
   FUNDING_OPTIONS,
 } from "@/lib/constants";
 import { formatDocumentCode } from "@/lib/document-code";
@@ -417,6 +416,8 @@ export interface PatientPaperDocumentProps {
   includeAppendix: boolean;
   /** JPEG previews by attachment id. */
   previews: Map<string, Buffer>;
+  /** The signed-in doctor. */
+  preparedBy: string;
   /** Unique code of this copy; `verifyUrl/code` confirms it is genuine. */
   code: string;
   issuedAt: Date;
@@ -431,6 +432,7 @@ function PatientPaperDocument({
   attachments,
   includeAppendix,
   previews,
+  preparedBy,
   code,
   issuedAt,
   verifyUrl,
@@ -453,7 +455,6 @@ function PatientPaperDocument({
     patient.caseStatus && patient.caseStatus !== "PRE_OP"
       ? CASE_STATUS_META[patient.caseStatus]?.label
       : null;
-  const role = formatDoctorCaseRole(patient.doctorRole, patient.doctorRoleOther);
   const exportedAt = issuedAt.toLocaleString("en-GB", {
     day: "2-digit",
     month: "short",
@@ -758,9 +759,8 @@ function PatientPaperDocument({
             ]}
           >
             <Text style={{ flex: 1 }}>
-              Prepared by: <Text style={s.bold}>{patient.createdByName || "—"}</Text>
-              {role ? ` (${role})` : ""}
-              {patient.updatedByName ? ` • Updated by: ${patient.updatedByName}` : ""}
+              Prepared by: <Text style={s.bold}>{preparedBy}</Text> | NemrSurgeries
+              platform
             </Text>
             <Text>Exported: {exportedAt}</Text>
           </View>
