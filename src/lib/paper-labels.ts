@@ -78,7 +78,7 @@ export function buildAppendixItems<T extends LabelledAttachment>(
   );
 }
 
-/** e.g. "Sara Ali - Pre-Op Form - 2026-12-28" (no extension). */
+/** e.g. "Sara Ali - 2026-12-28 - NemrSurgeries" (no extension). */
 export function buildPaperFileName(
   patientName: string,
   date = new Date()
@@ -91,5 +91,5 @@ export function buildPaperFileName(
       .slice(0, 80) || "Patient";
   // en-CA formats as YYYY-MM-DD; the hospitals are in Egypt, the server is not.
   const day = date.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
-  return `${name} - Pre-Op Form - ${day}`;
+  return `${name} - ${day} - NemrSurgeries`;
 }

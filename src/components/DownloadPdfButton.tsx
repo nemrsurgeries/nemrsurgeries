@@ -82,17 +82,17 @@ function printFile(file: File) {
  */
 export function PrintPdfButton({
   href,
-  fileName,
+  getFileName,
 }: {
   href: string;
-  fileName: string;
+  getFileName: () => string;
 }) {
   const [loading, setLoading] = useState(false);
 
   async function handleClick() {
     setLoading(true);
     try {
-      const file = await fetchPdf(href, fileName);
+      const file = await fetchPdf(href, getFileName());
       if (isIos()) {
         saveWithBrowser(file);
         toast.info("Open the downloaded PDF to print it.");
@@ -128,10 +128,10 @@ export function PrintPdfButton({
  */
 export function DownloadPdfButton({
   href,
-  fileName,
+  getFileName,
 }: {
   href: string;
-  fileName: string;
+  getFileName: () => string;
 }) {
   const [loading, setLoading] = useState(false);
   const [readyFile, setReadyFile] = useState<File | null>(null);
@@ -165,7 +165,7 @@ export function DownloadPdfButton({
 
     setLoading(true);
     try {
-      const file = await fetchPdf(href, fileName);
+      const file = await fetchPdf(href, getFileName());
       if (currentHref.current !== href) return;
       if (isIos() && canShareFile(file)) {
         await share(file);

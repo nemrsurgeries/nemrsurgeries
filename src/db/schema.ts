@@ -279,3 +279,21 @@ export const auditLogs = pgTable(
   },
   (table) => [index("audit_logs_created_at_idx").on(table.createdAt)]
 );
+
+/**
+ * One row per generated PDF, so anyone holding it can check that it came from
+ * the platform. Like audit_logs, it keeps no foreign keys: the proof has to
+ * outlive the records it refers to.
+ */
+export const issuedDocuments = pgTable("issued_documents", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  code: text("code").notNull().unique(),
+  sha256: text("sha256").notNull(),
+  hospitalId: uuid("hospital_id").notNull(),
+  hospitalName: text("hospital_name").notNull(),
+  patientId: uuid("patient_id").notNull(),
+  patientNameMasked: text("patient_name_masked").notNull(),
+  issuedBy: uuid("issued_by").notNull(),
+  issuedByName: text("issued_by_name").notNull(),
+  issuedAt: timestamp("issued_at", { withTimezone: true }).defaultNow().notNull(),
+});

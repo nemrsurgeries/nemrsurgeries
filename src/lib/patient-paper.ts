@@ -138,6 +138,8 @@ export const loadPatientPaper = cache(async function loadPatientPaper(
 
   return {
     error: null,
+    user: { id: user.id, fullName: user.fullName },
+    origin,
     hospital,
     patientSlug: patient.slug || patient.id,
     patient: patientData,

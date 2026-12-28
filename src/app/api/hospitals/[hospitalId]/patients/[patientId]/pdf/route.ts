@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { loadImagePreviews } from "@/lib/attachment-preview";
 import { contentDisposition } from "@/lib/content-disposition";
+import { generateDocumentCode } from "@/lib/document-code";
+import { recordIssuedDocument } from "@/lib/issued-documents";
 import { buildPaperFileName } from "@/lib/paper-labels";
 import { loadPatientPaper } from "@/lib/patient-paper";
 import { renderPatientPaperPdf } from "@/lib/pdf/PatientPaperDocument";
@@ -37,6 +39,8 @@ export async function GET(
       ? await loadImagePreviews(paper.rawAttachments)
       : new Map<string, Buffer>();
 
+    const code = generateDocumentCode();
+    const issuedAt = new Date();
     const pdf = await renderPatientPaperPdf({
       title,
       hospitalName: paper.hospital.name,
@@ -45,6 +49,22 @@ export async function GET(
       attachments: paper.attachments,
       includeAppendix,
       previews,
+      code,
+      issuedAt,
+      verifyUrl: `${paper.origin}/verify`,
+    });
+
+    // Before sending: a PDF whose code can't be verified must never go out.
+    await recordIssuedDocument({
+      code,
+      pdf,
+      issuedAt,
+      hospitalId: paper.hospital.id,
+      hospitalName: paper.hospital.name,
+      patientId: paper.patient.id!,
+      patientName: paper.patient.patientName,
+      issuedBy: paper.user.id,
+      issuedByName: paper.user.fullName,
     });
 
     // Streamed, because serverless hosts cap the size of buffered responses.

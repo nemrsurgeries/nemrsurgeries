@@ -207,7 +207,8 @@ export function PatientPaperPdfView({
     includeMediaAppendix ? "" : "?appendix=0"
   }`;
 
-  const pdfFileName = `${buildPaperFileName(patient.patientName)}.pdf`;
+  // Built on click, so a page left open overnight still gets today's date.
+  const getPdfFileName = () => `${buildPaperFileName(patient.patientName)}.pdf`;
 
   // The PDF opens in its own tab from the profile, so "Close" returns the
   // user to the profile they already have open. If the browser refuses to
@@ -314,10 +315,10 @@ export function PatientPaperPdfView({
               Visual Appendix ({attachments.length})
             </label>
           )}
-          <PrintPdfButton href={downloadHref} fileName={pdfFileName} />
+          <PrintPdfButton href={downloadHref} getFileName={getPdfFileName} />
           <DownloadPdfButton
             href={downloadHref}
-            fileName={pdfFileName}
+            getFileName={getPdfFileName}
           />
         </div>
       </div>

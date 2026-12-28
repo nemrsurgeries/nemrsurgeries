@@ -13,12 +13,14 @@ import {
   View,
   renderToBuffer,
 } from "@react-pdf/renderer";
+import QRCode from "qrcode";
 import type { AttachmentCategory } from "@/db/schema";
 import {
   CASE_STATUS_META,
   formatDoctorCaseRole,
   FUNDING_OPTIONS,
 } from "@/lib/constants";
+import { formatDocumentCode } from "@/lib/document-code";
 import { buildAppendixItems, formatAttachmentChipLabel } from "@/lib/paper-labels";
 import { formatLabResult, LAB_TEST_ROWS, type LabResults } from "@/lib/labs";
 import { computeReadiness } from "@/lib/readiness";
@@ -62,7 +64,7 @@ const SKY = "#7dd3fc";
 
 const s = StyleSheet.create({
   page: {
-    paddingTop: 16,
+    paddingTop: 12,
     paddingBottom: 30,
     paddingHorizontal: 30,
     fontFamily: ["Jakarta", "CairoArabic", "DejaVu"],
@@ -74,13 +76,22 @@ const s = StyleSheet.create({
   banner: {
     backgroundColor: NAVY,
     borderRadius: 4,
-    paddingVertical: 7,
-    paddingHorizontal: 14,
+    paddingVertical: 3,
+    paddingLeft: 14,
+    paddingRight: 5,
     color: "#ffffff",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
+  seal: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginLeft: 10,
+    color: "#ffffff",
+    textDecoration: "none",
+  },
+  sealText: { fontSize: 6, fontWeight: 700, textAlign: "right", marginRight: 5 },
   bannerTitle: { fontSize: 13, fontWeight: 800 },
   bannerSub: { fontSize: 8, color: "#bae6fd", marginTop: 3 },
   readiness: {
@@ -373,6 +384,30 @@ function Chips({ items }: { items: PaperAttachmentItem[] }) {
   );
 }
 
+/** Drawn as vectors, so it stays sharp when printed. */
+function QrCode({ value, size }: { value: string; size: number }) {
+  const { modules } = QRCode.create(value, { errorCorrectionLevel: "M" });
+  const quiet = 4;
+  const total = modules.size + quiet * 2;
+  let d = "";
+  for (let y = 0; y < modules.size; y++) {
+    for (let x = 0; x < modules.size; x++) {
+      // Slightly oversized, so neighbours overlap instead of leaving hairlines.
+      if (modules.get(y, x)) d += `M${x + quiet} ${y + quiet}h1.04v1.04h-1.04z`;
+    }
+  }
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${total} ${total}`}
+      style={{ backgroundColor: "#ffffff", borderRadius: 2 }}
+    >
+      <Path d={d} fill="#000000" />
+    </Svg>
+  );
+}
+
 export interface PatientPaperDocumentProps {
   title: string;
   hospitalName: string;
@@ -382,6 +417,10 @@ export interface PatientPaperDocumentProps {
   includeAppendix: boolean;
   /** JPEG previews by attachment id. */
   previews: Map<string, Buffer>;
+  /** Unique code of this copy; `verifyUrl/code` confirms it is genuine. */
+  code: string;
+  issuedAt: Date;
+  verifyUrl: string;
 }
 
 function PatientPaperDocument({
@@ -392,6 +431,9 @@ function PatientPaperDocument({
   attachments,
   includeAppendix,
   previews,
+  code,
+  issuedAt,
+  verifyUrl,
 }: PatientPaperDocumentProps) {
   const byCategory = (cat: AttachmentCategory) =>
     attachments.filter((a) => a.category === cat);
@@ -412,7 +454,7 @@ function PatientPaperDocument({
       ? CASE_STATUS_META[patient.caseStatus]?.label
       : null;
   const role = formatDoctorCaseRole(patient.doctorRole, patient.doctorRoleOther);
-  const exportedAt = new Date().toLocaleString("en-GB", {
+  const exportedAt = issuedAt.toLocaleString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -427,19 +469,31 @@ function PatientPaperDocument({
     patient.ecgStatus
   ];
 
+  const codeUrl = `${verifyUrl}/${code}`;
+  const seal = (
+    <Link src={codeUrl} style={s.seal}>
+      <Text style={s.sealText}>{"SCAN TO\nVERIFY"}</Text>
+      <QrCode value={codeUrl} size={42} />
+    </Link>
+  );
   const footer = (
     <View style={s.footer} fixed>
-      <Text>Preoperative Patient Preparation Form | Confidential</Text>
-      <Text
-        render={({ pageNumber, totalPages }) =>
-          `${hospitalName} • Page ${pageNumber} of ${totalPages}`
-        }
-      />
+      <Text style={{ flex: 1, paddingRight: 8 }}>
+        <Text style={s.bold}>Issued by NemrSurgeries</Text> • Verify:{" "}
+        <Link src={codeUrl} style={{ color: NAVY }}>
+          {verifyUrl.replace(/^https?:\/\//, "")}
+        </Link>{" "}
+        • Code: <Text style={s.bold}>{formatDocumentCode(code)}</Text> • Confidential
+      </Text>
+      <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
     </View>
   );
 
   return (
-    <Document title={title} author={hospitalName} creator="NemrSurgeries" language="en">
+    <Document title={title} author={hospitalName} creator="NemrSurgeries"
+      subject={`Issued by NemrSurgeries. Verify at ${codeUrl}`}
+      language="en"
+    >
       <Page size="A4" style={s.page}>
         <View style={s.banner}>
           <View style={{ flex: 1 }}>
@@ -460,11 +514,7 @@ function PatientPaperDocument({
               {" • Mandatory Pre-Op Assessment"}
             </Text>
           </View>
-          {patient.mrnId ? (
-            <Text style={{ marginLeft: 12, fontWeight: 700 }}>
-              MRN / ID: {patient.mrnId}
-            </Text>
-          ) : null}
+          {seal}
         </View>
 
         <View
@@ -726,7 +776,7 @@ function PatientPaperDocument({
                 CLINICAL MEDIA & ATTACHMENTS APPENDIX
               </Text>
               <Text style={s.bannerSub}>
-                Patient: {patient.patientName}
+                {hospitalName} • Patient: {patient.patientName}
                 {patient.mrnId ? ` (MRN: ${patient.mrnId})` : ""} • Tap any item to
                 open it in full resolution
               </Text>
@@ -734,6 +784,7 @@ function PatientPaperDocument({
             <Text style={s.bold}>
               {attachments.length} {attachments.length === 1 ? "File" : "Files"}
             </Text>
+            {seal}
           </View>
           <View style={[s.row, { flexWrap: "wrap", justifyContent: "space-between" }]}>
             {buildAppendixItems(attachments).map(({ att, section, label, fileName }) => {
